@@ -44,7 +44,6 @@
         "mediacurrent/ci-tests": "dev-master",
         "mglaman/drupal-check": "^1.0",
         "phpro/grumphp": "^0.18.1",
-        "sensiolabs/security-checker": "^5.0",
         "vlucas/phpdotenv": "^2.4"
     },
     "conflict": {
