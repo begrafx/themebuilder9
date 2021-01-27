@@ -20,19 +20,19 @@
         }
     ],
     "require": {
-        "php": ">=7.2",
+        "php": ">=7.3",
         "composer/installers": "^1.2",
         "cweagans/composer-patches": "^1.7.0",
         "drupal/core-composer-scaffold": "^8.8.0",
         "drupal/core-recommended": "^8.8",
         "drupal/guardr_core": "^1.0",
-        "drush/drush": "^9.7.1 | ^10.0.0",
+        "drush/drush": "^10.0.0",
         "mediacurrent/mis_profile": "^2.0",
-        "mediacurrent/rain": "^3.0",
-        "mediacurrent/rain_admin": "^1.0",
+        "mediacurrent/rain": "^3.19.1",
+        "mediacurrent/rain_admin": "^2.0@beta",
         "mediacurrent/rain_demo": "^1.0",
-        "mediacurrent/rain_features": "^1.0",
-        "mediacurrent/rain_theme": "^3.0",
+        "mediacurrent/rain_features": "^2.0@beta",
+        "mediacurrent/rain_theme": "^3.2",
         "oomphinc/composer-installers-extender": "^2.0",
         "webflo/drupal-finder": "^1.0.0"
     },
@@ -55,7 +55,7 @@
     "config": {
         "sort-packages": true,
         "platform": {
-            "php": "7.2"
+            "php": "7.3"
         }
     },
     "autoload": {
