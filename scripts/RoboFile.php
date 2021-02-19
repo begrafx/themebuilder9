@@ -32,7 +32,7 @@ class RoboFile extends \Robo\Tasks
     }
 
     /**
-     * Run PHPUnit Unit tests, Unit only, on custom modules.
+     * Run PHPUnit tests, Unit only, on custom modules.
      */
     public function testPhpUnitCustomModulesTestsUnit()
     {
@@ -66,12 +66,12 @@ class RoboFile extends \Robo\Tasks
     }
 
     /**
-     * Run PHPUnit tests, all types, on custom modules using DDEV-Local config.
+     * Run PHPUnit tests, all types, on custom modules.
      *
      * @param string $test
-     *   Relative path to a single test file. eg. module_name/tests/src/Kernel/JournalQueueTest.php
+     *   Relative path to a single test file. eg. module_name/tests/src/Kernel/ModuleClassTest.php
      */
-    public function testPhpUnitCustomModulesLocal($test = '')
+    public function testPhpUnitCustomModulesAll($test = '')
     {
         $this->stopOnFail(true);
         $root = $this->_getProjectRoot();
@@ -80,8 +80,8 @@ class RoboFile extends \Robo\Tasks
             ->option('strict-coverage')
             ->option('-v')
             ->option('-d error_reporting=-1')
-            ->configFile($this->_getProjectRoot() . '/tests/phpunit/phpunit-local.xml')
-            ->arg($root . '/web//modules/custom');
+            ->configFile($this->_getProjectRoot() . '/tests/phpunit/phpunit.xml')
+            ->arg($root . '/web/modules/custom');
 
         if (!empty($test)) {
             // Run a specific test.
@@ -100,7 +100,7 @@ class RoboFile extends \Robo\Tasks
     public function watchCustomModules()
     {
         $this->taskWatch()->monitor($this->_getProjectRoot() . '/web/modules/custom', function () {
-            $this->testPhpUnitCustomModulesTests();
+            $this->testPhpUnitCustomModulesAll();
         })->run();
     }
 
