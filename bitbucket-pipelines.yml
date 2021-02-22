@@ -81,6 +81,8 @@ pipelines:
             - cd ..
             - if [ "$(ls -A web/modules/custom/)" ]; then
             # - echo "PHPUnit - Kernel and Functional tests"
+            # The SIMPLETEST_DB var is needed for Kernel and Functional tests.
+            # - echo 'SIMPLETEST_DB="mysql://drupal:drupal@127.0.0.1:3306/drupal"' > .env
             # - composer robo test:php-unit-custom-modules-tests-kernel
             # - CMD=$(composer robo test:php-unit-custom-modules-tests-kernel 2>&1) && echo ${CMD}|| ( slackcli -h alerts-mis-devops -e ":rage3:" -m "https://bitbucket.org/mediacurrent/${BITBUCKET_REPO_SLUG}/addon/pipelines/home#!/results/$BITBUCKET_BUILD_NUMBER ${BITBUCKET_BRANCH} error - \`\`\`${CMD}\`\`\`" && echo ${CMD} && exit 1 )
             - fi
