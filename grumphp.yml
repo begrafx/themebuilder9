@@ -63,3 +63,7 @@ parameters:
         - /^web\/themes\/custom\/(.*)/
     # Lint our YAML files.
     yamllint: ~
+    # Run Enlightn Security Checker.
+    securitychecker:
+      lockfile: ./composer.lock
+      run_always: false
