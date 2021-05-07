@@ -1,6 +1,6 @@
 ---
 # grumphp.yml
-parameters:
+grumphp:
   ascii:
     failed:
     succeeded:
@@ -64,6 +64,6 @@ parameters:
     # Lint our YAML files.
     yamllint: ~
     # Run Enlightn Security Checker.
-    securitychecker:
+    securitychecker_enlightn:
       lockfile: ./composer.lock
       run_always: false
