@@ -1,6 +1,7 @@
 <?php
 
-use  JoeStewart\RoboDrupalVM\Task\Vm;
+use JoeStewart\RoboDrupalVM\Task\Vm;
+use Symfony\Component\Console\Input\InputOption;
 
 class RoboFile extends \Robo\Tasks
 {
@@ -23,72 +24,54 @@ class RoboFile extends \Robo\Tasks
 
     private $drupalvm_package;
 
-    public function __construct() {
+    public function __construct()
+    {
 
-      $this->drupalvm_package = 'mediacurrent/mis_vagrant';
+        $this->drupalvm_package = 'mediacurrent/mis_vagrant';
 
-      $this->vm = New Vm();
-      $this->configuration = $this->vm->configuration;
+        $this->vm = new Vm();
+        $this->configuration = $this->vm->configuration;
     }
 
     /**
-     * Run PHPUnit tests, Unit only, on custom modules.
+     * Run PHPUnit tests.
+     * @option $filter Optionally Filter which tests to run.
+     * @option $config_file Optionally specify the config file ( Defaults to "tests/phpunit/phpunit.xml").
+     * @option $test_dir Optionally specify the test directory ( Defaults to "web/modules/custom").
      */
-    public function testPhpUnitCustomModulesTestsUnit()
-    {
-        $this->stopOnFail(true);
-        $this->taskPhpUnit($this->_getProjectRoot() . '/vendor/bin/phpunit')
-            ->option('disallow-test-output')
-            ->option('strict-coverage')
-            ->option('-v')
-            ->option('-d error_reporting=-1')
-            ->option('--filter "Unit"')
-            ->configFile($this->_getProjectRoot() . '/tests/phpunit/phpunit.xml')
-            ->arg($this->_getProjectRoot() . '/web/modules/custom')
-            ->run();
-    }
+    public function testPhpunitTests(
+        $opts = [
+            'config_file' => InputOption::VALUE_REQUIRED,
+            'test_dir' => InputOption::VALUE_REQUIRED,
+            'filter' => InputOption::VALUE_REQUIRED,
+        ]
+    ) {
 
-    /**
-     * Run PHPUnit Kernel and Functional tests on custom modules.
-     */
-    public function testPhpUnitCustomModulesTestsKernel()
-    {
-        $this->stopOnFail(true);
-        $this->taskPhpUnit($this->_getProjectRoot() . '/vendor/bin/phpunit')
-          ->option('disallow-test-output')
-          ->option('strict-coverage')
-          ->option('-v')
-          ->option('-d error_reporting=-1')
-          ->option('--filter "/Kernel|Functional/"')
-          ->configFile($this->_getProjectRoot() . '/tests/phpunit/phpunit.xml')
-          ->arg($this->_getProjectRoot() . '/web/modules/custom')
-          ->run();
-    }
-
-    /**
-     * Run PHPUnit tests, all types, on custom modules.
-     *
-     * @param string $test
-     *   Relative path to a single test file. eg. module_name/tests/src/Kernel/ModuleClassTest.php
-     */
-    public function testPhpUnitCustomModulesAll($test = '')
-    {
-        $this->stopOnFail(true);
-        $root = $this->_getProjectRoot();
-        $task = $this->taskPhpUnit($this->_getProjectRoot() . '/vendor/bin/phpunit')
-            ->option('disallow-test-output')
-            ->option('strict-coverage')
-            ->option('-v')
-            ->option('-d error_reporting=-1')
-            ->configFile($this->_getProjectRoot() . '/tests/phpunit/phpunit.xml')
-            ->arg($root . '/web/modules/custom');
-
-        if (!empty($test)) {
-            // Run a specific test.
-            $task->arg($root . '/web/modules/custom/' . $test);
+        $config_file = 'tests/phpunit/phpunit.xml';
+        if (!empty($opts['config_file'])) {
+            $config_file = $opts['config_file'];
         }
 
-        $task->run();
+        $test_dir = 'web/modules/custom';
+        if (!empty($opts['test_dir'])) {
+            $test_dir = $opts['test_dir'];
+        }
+
+        if (empty($opts['filter'])) {
+            $opts['filter'] = 'Unit';
+        }
+
+        $this->stopOnFail(true);
+        $phpunit = $this->_getProjectRoot() . '/vendor/bin/phpunit';
+        $this->taskPhpUnit($phpunit)
+            ->option('disallow-test-output')
+            ->option('strict-coverage')
+            ->option('-v')
+            ->option('-d error_reporting=-1')
+            ->configFile($this->_getProjectRoot() . '/' . $config_file)
+            ->arg($this->_getProjectRoot() . '/' . $test_dir)
+            ->filter($opts['filter'])
+            ->run();
     }
 
     /**
@@ -99,15 +82,16 @@ class RoboFile extends \Robo\Tasks
      */
     public function watchCustomModules()
     {
-        $this->taskWatch()->monitor($this->_getProjectRoot() . '/web/modules/custom', function () {
-            $this->testPhpUnitCustomModulesAll();
+        $this->taskWatch()->monitor($this->_getProjectRoot() . '/web//modules/custom', function () {
+            $this->testPhpUnitTests();
         })->run();
     }
 
-    public function _getProjectRoot($project_root =  null) {
-      if(!$project_root) {
-        $project_root = __DIR__ . '/../';
-      }
-      return realpath($project_root);
+    public function _getProjectRoot($project_root =  null)
+    {
+        if (!$project_root) {
+            $project_root = __DIR__ . '/../';
+        }
+        return realpath($project_root);
     }
 }
