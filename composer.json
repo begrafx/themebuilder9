@@ -43,7 +43,7 @@
         "mediacurrent/ci-scripts": "^1.11.0",
         "mediacurrent/ci-tests": "dev-master",
         "mglaman/drupal-check": "^1.0",
-        "phpro/grumphp": "^0.18.1",
+        "phpro/grumphp-shim": "^1.3.1",
         "vlucas/phpdotenv": "^2.4"
     },
     "conflict": {
