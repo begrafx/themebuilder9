@@ -5,7 +5,7 @@ image: drupalpod/drupalpod-gitpod-base:20220804
 tasks:
   - init: |
       if [ ! -f .ddev/config.yaml ]; then
-        ddev config --auto
+        ddev config --docroot=web --project-name="drupal-project" --project-type=drupal9 --webserver-type="nginx-fpm"
       fi
       ddev stop -a
       ddev start -y
