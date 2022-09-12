@@ -10,6 +10,9 @@ tasks:
       ddev stop -a
       ddev start -y
       ddev composer install
+      if [ ! -f .config/config.yaml ]; then
+        ./scripts/hobson project:init drupal-project.ddev.site
+      fi
       ddev . /var/www/html/scripts/build.sh
     command: |
       ddev start -y
