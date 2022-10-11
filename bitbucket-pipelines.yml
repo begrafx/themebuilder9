@@ -30,6 +30,8 @@ definitions:
           - pwd
           - docker run hello-world
           - docker ps
+          - ddev --version
+          - whoami
           - if [ ! -f .ddev/config.yaml ]; then ddev config --docroot=web --project-name="drupal-project" --project-type=drupal9 --webserver-type="nginx-fpm" --create-docroot; fi
           - echo "omit_containers:[ddev-router]" > .ddev/config.local.yml
           - ddev start
