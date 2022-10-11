@@ -28,6 +28,7 @@ definitions:
           - source /root/.bashrc
           - ls -al
           - pwd
+          - if [ ! -f .ddev/config.yaml ]; then ddev config --docroot=web --project-name="drupal-project" --project-type=drupal9 --webserver-type="nginx-fpm" --create-docroot; fi
           - echo "omit_containers:[ddev-router]" > .ddev/config.local.yml
           - ddev start
           - ddev composer validate --no-check-all --no-check-publish
