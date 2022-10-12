@@ -37,7 +37,7 @@ definitions:
           - docker ps
           - ddev --version
           - if [ ! -f .ddev/config.yaml ]; then ddev config --docroot=web --project-name="drupal-project" --project-type=drupal9 --webserver-type="nginx-fpm" --create-docroot; fi
-          - echo "omit_containers:[ddev-router]" > .ddev/config.local.yml
+          - echo omit_containers{{':'}} [ddev-router] > .ddev/config.local.yml
           - ddev start
           - ddev composer validate --no-check-all --no-check-publish
           - ddev composer --verbose install
