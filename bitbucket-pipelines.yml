@@ -1,6 +1,7 @@
 
-image: drupalpod/drupalpod-gitpod-base:20220804
-run-as-user: 33333
+image:
+  name: drupalpod/drupalpod-gitpod-base:20220804
+  run-as-user: 33333
 
 definitions:
   caches:
