@@ -28,10 +28,11 @@ definitions:
           - chmod 600 ~/.ssh/id_rsa.pub
           - chmod 700 ~/.ssh
           - source ~/.bashrc
+          - mkcert -install
           - ddev --version
           - cat ~/.ddev/global_config.yaml
           - if [ ! -f .ddev/config.yaml ]; then ddev config --docroot=web --project-name="drupal-project" --project-type=drupal9 --webserver-type="nginx-fpm" --create-docroot --database=mysql:8.0; fi
-          - ddev config global --omit-containers=ddev-router,dba,ddev-ssh-agent
+          - ddev config global --instrumentation-opt-in=false --omit-containers=ddev-router,dba,ddev-ssh-agent
           - cat .ddev/config.yaml
           - cat ~/.ddev/global_config.yaml
           - ddev start
