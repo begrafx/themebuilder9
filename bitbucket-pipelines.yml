@@ -34,9 +34,9 @@ definitions:
           - ddev config global --omit-containers=ddev-router,dba,ddev-ssh-agent
           - cat .ddev/config.yaml
           - cat ~/.ddev/global_config.yaml
-          # - ddev start
-          # - ddev composer validate --no-check-all --no-check-publish
-          # - ddev composer --verbose install
+          - ddev start
+          - ddev composer validate --no-check-all --no-check-publish
+          - ddev composer --verbose install
         artifacts:
           - bin/*
           - tests/**
