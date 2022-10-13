@@ -38,7 +38,7 @@ definitions:
           - ddev --version
           - cat ~/.ddev/global_config.yaml
           - if [ ! -f .ddev/config.yaml ]; then ddev config --docroot=web --project-name="drupal-project" --project-type=drupal9 --webserver-type="nginx-fpm" --create-docroot --database=mysql:8.0; fi
-          - cat .ddev/config.yml
+          - cat .ddev/config.yaml
           - cat ~/.ddev/global_config.yaml
           # - ddev start
           # - ddev composer validate --no-check-all --no-check-publish
