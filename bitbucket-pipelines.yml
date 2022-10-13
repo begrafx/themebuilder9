@@ -28,15 +28,8 @@ definitions:
           - chmod 600 ~/.ssh/id_rsa.pub
           - chmod 700 ~/.ssh
           - source ~/.bashrc
-          - ls -al
-          - pwd
-          - id
-          - id gitpod
-          - whoami
-          - docker run hello-world
-          - docker ps
-          - ddev --version
           - cat ~/.ddev/global_config.yaml
+          - ddev --version
           - if [ ! -f .ddev/config.yaml ]; then ddev config --docroot=web --project-name="drupal-project" --project-type=drupal9 --webserver-type="nginx-fpm" --create-docroot --database=mysql:8.0; fi
           - cat .ddev/config.yaml
           - cat ~/.ddev/global_config.yaml
