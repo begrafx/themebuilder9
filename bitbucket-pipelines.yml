@@ -36,7 +36,8 @@ definitions:
           - docker run hello-world
           - docker ps
           - ddev --version
-          - if [ ! -f .ddev/config.yaml ]; then ddev config --docroot=web --project-name="drupal-project" --project-type=drupal9 --webserver-type="nginx-fpm" --create-docroot; fi
+          - if [ ! -f .ddev/config.yaml ]; then ddev config --docroot=web --project-name="drupal-project" --project-type=drupal9 --webserver-type="nginx-fpm" --create-docroot --database=mysql:8.0; fi
+          - cat ~/.ddev/global_config.yaml
           - ddev start
           - ddev composer validate --no-check-all --no-check-publish
           - ddev composer --verbose install
