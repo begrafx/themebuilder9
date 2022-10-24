@@ -22,9 +22,26 @@
     "require": {
         "composer/installers": "^1.2",
         "cweagans/composer-patches": "^1.7.0",
-        "drupal/core-composer-scaffold": "^9.0",
-        "drupal/core-recommended": "^9.0@stable",
+        "drupal/auto_entitylabel": "3.x-dev@dev",
+        "drupal/ckeditor": "^1.0",
+        "drupal/classy": "^1.0",
+        "drupal/color": "^1.0",
+        "drupal/components": "3.x-dev@dev as 2.x-dev@dev",
+        "drupal/core-composer-scaffold": "^10.0.0-beta2@beta",
+        "drupal/core-recommended": "^10.0.0-beta2@beta",
+        "drupal/geolocation": "3.x-dev@dev",
         "drupal/guardr_core": "^2.0",
+        "drupal/jquery_ui_autocomplete": "1.x-dev@dev",
+        "drupal/layout_builder_modal": "1.x-dev@dev",
+        "drupal/multiline_config": "1.x-dev@dev",
+        "drupal/rdf": "^2.1",
+        "drupal/seven": "^1.0@alpha",
+        "drupal/status_messages": "4.x-dev@dev",
+        "drupal/taxonomy_access_fix": "4.x-dev@dev as 3.3.0",
+        "drupal/twig_field_value": "2.0.x-dev@dev",
+        "drupal/twig_tweak": "3.2.0 as 2.5.0",
+        "drupal/webform": "6.2.x-dev@dev",
+        "drupal/yaml_content": "1.x-dev@dev",
         "drush/drush": "^11.0",
         "mediacurrent/mis_profile": "^2.0",
         "mediacurrent/rain_admin": "^2.0@beta",
@@ -37,8 +54,8 @@
         "webflo/drupal-finder": "^1.0.0"
     },
     "require-dev": {
-        "drupal/core-dev": "^9.0",
-        "drupal/drupal-extension": "^4.1",
+        "dmore/behat-chrome-extension": "^1.4.0",
+        "drupal/core-dev": "^10.0.0-beta2@beta",
         "drush-ops/behat-drush-endpoint": "^9.4.1",
         "mediacurrent/ci-scripts": "^2.0.0",
         "mediacurrent/ci-tests": "dev-master",
@@ -64,7 +81,8 @@
             "oomphinc/composer-installers-extender": true,
             "phpro/grumphp": true,
             "dealerdirect/phpcodesniffer-composer-installer": true,
-            "mglaman/composer-drupal-lenient": true
+            "mglaman/composer-drupal-lenient": true,
+            "phpstan/extension-installer": true
         }
     },
     "autoload": {
@@ -104,6 +122,72 @@
             "drush/Commands/contrib/{$name}": ["type:drupal-drush"],
             "web/modules/custom/{$name}": ["type:drupal-custom-module"],
             "web/themes/custom/{$name}": ["type:drupal-custom-theme"]
+        },
+        "patches": {
+            "drupal/auto_entitylabel": {
+                "3286135: Drupal 10 Compatibility fixes": "https://git.drupalcode.org/project/auto_entitylabel/-/merge_requests/7.patch"
+            },
+            "drupal/geolocation": {
+                "3304820: Drupal 10 compatibility fixes": "https://git.drupalcode.org/project/geolocation/-/merge_requests/22.patch"
+            },
+            "drupal/svg_image": {
+                "3299276 - Automated Drupal 10 compatibility fixes": "https://www.drupal.org/files/issues/2022-10-15/3299276-7_0.patch"
+            },
+            "drupal/twig_field_value": {
+                "3310839 - Remove deprecated Twig_SimpleFilter and Twig_Extension usage": "https://www.drupal.org/files/issues/2022-10-12/3310839-15.patch"
+            },
+            "drupal/layout_builder_browser": {
+                "3297496 - Automated Drupal 10 compatibility fixes": "https://www.drupal.org/files/issues/2022-10-21/3297496-layout_builder_browser-drupal10-4.patch"
+            },
+            "drupal/layout_builder_modal": {
+                "3288232 - Automated Drupal 10 compatibility fixes": "https://www.drupal.org/files/issues/2022-07-23/layout_builder_modal.1.x-dev.rector.patch"
+            },
+            "drupal/video_embed_field": {
+                "3290374 - Automated Drupal 10 compatibility fixes": "https://www.drupal.org/files/issues/2022-08-26/3290374-5.patch"
+            },
+            "drupal/webform": {
+                "3262067 - Drupal 10 compatibility fixes": "https://git.drupalcode.org/project/webform/-/merge_requests/139.patch"
+            },
+            "drupal/yaml_content": {
+                "3304154 - Automated Drupal 10 compatibility fixes": "https://www.drupal.org/files/issues/2022-10-24/3304154-5.patch"
+            }
+        },
+        "drupal-lenient": {
+            "allowed-list": [
+                "drupal/search_api_exclude_entity",
+                "drupal/auto_entitylabel",
+                "drupal/block_content_template",
+                "drupal/inline_block_title_automatic",
+                "drupal/layout_builder_browser",
+                "drupal/layout_builder_modal",
+                "drupal/webform",
+                "drupal/svg_image",
+                "drupal/paragraphs_features",
+                "drupal/layout_builder_restrictions",
+                "drupal/geolocation",
+                "drupal/guardr_core",
+                "drupal/thunder_admin",
+                "drupal/yaml_content",
+                "drupal/video_embed_field",
+                "drupal/taxonomy_access_fix",
+                "drupal/simple_sitemap",
+                "drupal/linkit",
+                "drupal/components",
+                "drupal/x_originating_ip",
+                "drupal/security_review",
+                "drupal/mass_pwreset",
+                "drupal/hacked",
+                "drupal/username_enumeration_prevention",
+                "drupal/password_policy",
+                "drupal/login_security",
+                "drupal/login_history",
+                "drupal/session_limit",
+                "drupal/seckit",
+                "drupal/multiline_config",
+                "drupal/jquery_ui",
+                "drupal/jquery_ui_menu",
+                "drupal/jquery_ui_autocomplete"
+            ]
         }
     }
 }
