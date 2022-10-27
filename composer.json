@@ -134,6 +134,15 @@
             "drupal/geolocation": {
                 "3304820: Drupal 10 compatibility fixes": "https://git.drupalcode.org/project/geolocation/-/merge_requests/22.patch"
             },
+            "drupal/guardr_core": {
+                "3287847: Automated Drupal 10 compatibility fixes": "https://www.drupal.org/files/issues/2022-06-15/guardr_core.2.x-dev.rector.patch"
+            },
+            "drupal/hacked": {
+                "3317869 - Allow Drupal 10 in core_version_requirement": "https://www.drupal.org/files/issues/2022-10-27/3317869-2-hacked-drupal-10.patch"
+            },
+            "drupal/inline_block_title_automatic": {
+                "3288020 - Automated Drupal 10 compatibility fixes": "https://www.drupal.org/files/issues/2022-06-15/inline_block_title_automatic.1.x-dev.rector.patch"
+            },
             "drupal/jquery_ui": {
                 "3277748 - Drupal 10 compatibility": "https://git.drupalcode.org/project/jquery_ui/-/merge_requests/4.patch"
             },
