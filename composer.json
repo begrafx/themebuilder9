@@ -127,14 +127,11 @@
             "drupal/auto_entitylabel": {
                 "3286135: Drupal 10 Compatibility fixes": "https://git.drupalcode.org/project/auto_entitylabel/-/merge_requests/7.patch"
             },
+            "drupal/block_content_template": {
+                "3286267: Automated Drupal 10 compatibility fixes": "https://www.drupal.org/files/issues/2022-06-15/block_content_template.1.x-dev.rector.patch"
+            },
             "drupal/geolocation": {
                 "3304820: Drupal 10 compatibility fixes": "https://git.drupalcode.org/project/geolocation/-/merge_requests/22.patch"
-            },
-            "drupal/svg_image": {
-                "3299276 - Automated Drupal 10 compatibility fixes": "https://www.drupal.org/files/issues/2022-10-15/3299276-7_0.patch"
-            },
-            "drupal/twig_field_value": {
-                "3310839 - Remove deprecated Twig_SimpleFilter and Twig_Extension usage": "https://www.drupal.org/files/issues/2022-10-12/3310839-15.patch"
             },
             "drupal/layout_builder_browser": {
                 "3297496 - Automated Drupal 10 compatibility fixes": "https://www.drupal.org/files/issues/2022-10-21/3297496-layout_builder_browser-drupal10-4.patch"
@@ -142,14 +139,20 @@
             "drupal/layout_builder_modal": {
                 "3288232 - Automated Drupal 10 compatibility fixes": "https://www.drupal.org/files/issues/2022-07-23/layout_builder_modal.1.x-dev.rector.patch"
             },
+            "drupal/search_api_exclude_entity": {
+                "3289509 - Automated Drupal 10 compatibility fixes": "https://www.drupal.org/files/issues/2022-06-16/search_api_exclude_entity.1.x-dev.rector.patch"
+            },
+            "drupal/svg_image": {
+                "3299276 - Automated Drupal 10 compatibility fixes": "https://www.drupal.org/files/issues/2022-10-15/3299276-7_0.patch"
+            },
+            "drupal/twig_field_value": {
+                "3310839 - Remove deprecated Twig_SimpleFilter and Twig_Extension usage": "https://www.drupal.org/files/issues/2022-10-12/3310839-15.patch"
+            },
             "drupal/video_embed_field": {
                 "3290374 - Automated Drupal 10 compatibility fixes": "https://www.drupal.org/files/issues/2022-08-26/3290374-5.patch"
             },
             "drupal/webform": {
                 "3262067 - Drupal 10 compatibility fixes": "https://git.drupalcode.org/project/webform/-/merge_requests/139.patch"
-            },
-            "drupal/yaml_content": {
-                "3304154 - Automated Drupal 10 compatibility fixes": "https://www.drupal.org/files/issues/2022-10-24/3304154-5.patch"
             }
         },
         "drupal-lenient": {
