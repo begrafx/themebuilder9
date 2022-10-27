@@ -31,6 +31,7 @@
         "drupal/core-recommended": "^10.0.0-beta2@beta",
         "drupal/geolocation": "3.x-dev@dev",
         "drupal/guardr_core": "^2.0",
+        "drupal/jquery_ui": "1.x-dev@dev",
         "drupal/jquery_ui_autocomplete": "1.x-dev@dev",
         "drupal/layout_builder_modal": "1.x-dev@dev",
         "drupal/multiline_config": "1.x-dev@dev",
@@ -132,6 +133,15 @@
             },
             "drupal/geolocation": {
                 "3304820: Drupal 10 compatibility fixes": "https://git.drupalcode.org/project/geolocation/-/merge_requests/22.patch"
+            },
+            "drupal/jquery_ui": {
+                "3277748 - Drupal 10 compatibility": "https://git.drupalcode.org/project/jquery_ui/-/merge_requests/4.patch"
+            },
+            "drupal/jquery_ui_autocomplete": {
+                "3288098 - Automated Drupal 10 compatibility fixes": "https://www.drupal.org/files/issues/2022-06-16/jquery_ui_autocomplete.1.x-dev.rector.patch"
+            },
+            "drupal/jquery_ui_menu": {
+                "3288107 - Automated Drupal 10 compatibility fixes": "https://www.drupal.org/files/issues/2022-06-16/jquery_ui_menu.1.x-dev.rector.patch"
             },
             "drupal/layout_builder_browser": {
                 "3297496 - Automated Drupal 10 compatibility fixes": "https://www.drupal.org/files/issues/2022-10-21/3297496-layout_builder_browser-drupal10-4.patch"
