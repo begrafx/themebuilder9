@@ -1,0 +1,12 @@
+diff --git a/thunder_admin.info.yml b/thunder_admin.info.yml
+index 4646085..e264d14 100644
+--- a/thunder_admin.info.yml
++++ b/thunder_admin.info.yml
+@@ -1,6 +1,6 @@
+ name: Thunder Admin
+ type: theme
+-core_version_requirement: ^9.2
++core_version_requirement: ^9.2 || ^10
+ base theme: seven
+ description: 'Administration theme for the Thunder Distribution that extends and modifies Sevens styles for authoring UX and integrated look and feel of the contributed modules used in the distribution.'
+ 

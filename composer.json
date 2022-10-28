@@ -42,6 +42,7 @@
         "drupal/simple_sitemap": "4.x-dev@dev as 3.x-dev@dev",
         "drupal/status_messages": "4.x-dev@dev",
         "drupal/taxonomy_access_fix": "4.x-dev@dev as 3.3.0",
+        "drupal/thunder_admin": "4.x-dev@dev",
         "drupal/twig_field_value": "2.0.x-dev@dev",
         "drupal/twig_tweak": "3.2.0 as 2.5.0",
         "drupal/username_enumeration_prevention": "1.x-dev@dev",
@@ -198,6 +199,9 @@
             },
             "drupal/svg_image": {
                 "3299276 - Automated Drupal 10 compatibility fixes": "https://www.drupal.org/files/issues/2022-10-15/3299276-7_0.patch"
+            },
+            "drupal/thunder_admin": {
+                "Drupal 10 compatibility": "patches/thunder_admin-d10.patch"
             },
             "drupal/twig_field_value": {
                 "3310839 - Remove deprecated Twig_SimpleFilter and Twig_Extension usage": "https://www.drupal.org/files/issues/2022-10-12/3310839-15.patch"
