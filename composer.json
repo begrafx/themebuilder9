@@ -34,6 +34,8 @@
         "drupal/jquery_ui": "1.x-dev@dev",
         "drupal/jquery_ui_autocomplete": "1.x-dev@dev",
         "drupal/layout_builder_modal": "1.x-dev@dev",
+        "drupal/linkit": "6.0.x-dev@dev",
+        "drupal/login_history": "2.x-dev@dev as 1.x-dev@dev",
         "drupal/multiline_config": "1.x-dev@dev",
         "drupal/rdf": "^2.1",
         "drupal/seven": "^1.0@alpha",
@@ -158,8 +160,32 @@
             "drupal/layout_builder_modal": {
                 "3288232 - Automated Drupal 10 compatibility fixes": "https://www.drupal.org/files/issues/2022-07-23/layout_builder_modal.1.x-dev.rector.patch"
             },
+            "drupal/layout_builder_restrictions": {
+                "3257889 - Drupal 10 compatibility": "https://git.drupalcode.org/project/layout_builder_restrictions/-/merge_requests/16.patch"
+            },
+            "drupal/linkit": {
+                "3288339 - Drupal 10 compatibility": "https://www.drupal.org/files/issues/2022-10-26/3288339-35.patch"
+            },
+            "drupal/login_security": {
+                "3288378 - Automated Drupal 10 compatibility fixes": "https://www.drupal.org/files/issues/2022-08-22/login_security.2.x-dev.rector.patch"
+            },
+            "drupal/mass_pwreset": {
+                "3297579 - Automated Drupal 10 compatibility fixes": "https://www.drupal.org/files/issues/2022-07-18/mass_pwreset.2.x-dev.rector.patch"
+            },
+            "drupal/multiline_config": {
+                "3288730 - Automated Drupal 10 compatibility fixes": "https://www.drupal.org/files/issues/2022-07-23/multiline_config.1.x-dev.rector.patch"
+            },
+            "drupal/paragraphs_features": {
+                "3297820 - Automated Drupal 10 compatibility fixes": "https://www.drupal.org/files/issues/2022-10-16/paragraphs_features-3297820-6.patch"
+            },
+            "drupal/password_policy": {
+                "3304096 - Automated Drupal 10 compatibility fixes": "https://git.drupalcode.org/project/password_policy/-/merge_requests/39.patch"
+            },
             "drupal/search_api_exclude_entity": {
                 "3289509 - Automated Drupal 10 compatibility fixes": "https://www.drupal.org/files/issues/2022-06-16/search_api_exclude_entity.1.x-dev.rector.patch"
+            },
+            "drupal/seckit": {
+                "3289537 - Automated Drupal 10 compatibility fixes": "https://git.drupalcode.org/project/seckit/-/merge_requests/7.patch"
             },
             "drupal/svg_image": {
                 "3299276 - Automated Drupal 10 compatibility fixes": "https://www.drupal.org/files/issues/2022-10-15/3299276-7_0.patch"
