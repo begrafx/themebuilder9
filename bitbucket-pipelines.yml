@@ -33,10 +33,10 @@ definitions:
           - mkcert -install
           - ddev --version
           - cat ~/.ddev/global_config.yaml
-          - if [ ! -f .ddev/config.yaml ]; then ddev config --docroot=web --project-name="drupal-project" --project-type=drupal9 --webserver-type="nginx-fpm" --create-docroot --database=mysql:8.0 --no-bind-mounts=true; fi
-          - ddev config global --instrumentation-opt-in=false --omit-containers=ddev-router,dba,ddev-ssh-agent
-          - cat .ddev/config.yaml
+          - ddev config global --instrumentation-opt-in=false --omit-containers=ddev-router,dba,ddev-ssh-agent --no-bind-mounts=true
           - cat ~/.ddev/global_config.yaml
+          - if [ ! -f .ddev/config.yaml ]; then ddev config --docroot=web --project-name="drupal-project" --project-type=drupal9 --webserver-type="nginx-fpm" --create-docroot --database=mysql:8.0; fi
+          - cat .ddev/config.yaml
           - ddev start
           - ddev composer validate --no-check-all --no-check-publish
           - ddev composer --verbose install
