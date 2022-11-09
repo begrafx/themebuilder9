@@ -28,7 +28,7 @@ definitions:
           - chmod 600 ~/.ssh/id_rsa.pub
           - chmod 700 ~/.ssh
           - source ~/.bashrc
-          - cat $BITBUCKET_CLONE_DIR
+          - echo $BITBUCKET_CLONE_DIR
           - ls -l $BITBUCKET_CLONE_DIR
           - mkcert -install
           - ddev --version
