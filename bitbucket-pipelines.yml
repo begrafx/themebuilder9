@@ -1,6 +1,6 @@
 
 image:
-  name: drupalpod/drupalpod-gitpod-base:20220804
+  name: drupalpod/drupalpod-gitpod-base:20221021
   run-as-user: 33333
 
 definitions:
