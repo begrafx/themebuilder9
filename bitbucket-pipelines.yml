@@ -32,7 +32,8 @@ definitions:
           - ls -l $BITBUCKET_CLONE_DIR
           - mkcert -install
           - ddev --version
-          - ddev config global --instrumentation-opt-in=false --omit-containers=ddev-router,dba,ddev-ssh-agent --use-docker-compose-from-path
+          - docker-compose --version
+          - ddev config global --instrumentation-opt-in=false --omit-containers=ddev-router,dba,ddev-ssh-agent
           - cat ~/.ddev/global_config.yaml
           # - cd .ddev
           # - docker-compose -f .ddev-docker-compose-full.yaml -v up -d
