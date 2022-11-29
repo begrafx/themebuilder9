@@ -1,6 +1,6 @@
 {
     "name": "mediacurrent/drupal-project",
-    "description": "Project template for Drupal 8 projects with composer",
+    "description": "Project template for Drupal 10 projects with composer",
     "type": "project",
     "license": "GPL-2.0-or-later",
     "authors": [
@@ -17,6 +17,10 @@
         {
             "type": "composer",
             "url": "https://asset-packagist.org"
+        },
+        {
+            "type": "vcs",
+            "url": "https://git.drupalcode.org/sandbox/jaykali-3299990.git"
         }
     ],
     "require": {
@@ -26,36 +30,34 @@
         "drupal/ckeditor": "^1.0",
         "drupal/classy": "^1.0",
         "drupal/color": "^1.0",
-        "drupal/components": "3.x-dev@dev as 2.x-dev@dev",
         "drupal/core-composer-scaffold": "^10.0.0-beta2@beta",
         "drupal/core-recommended": "^10.0.0-beta2@beta",
+        "drupal/gatsby_example": "1.0.x-dev",
         "drupal/geolocation": "3.x-dev@dev",
         "drupal/guardr_core": "^2.0",
-        "drupal/jquery_ui": "1.x-dev@dev",
         "drupal/jquery_ui_autocomplete": "1.x-dev@dev",
+        "drupal/key_auth": "2.0.x-dev@dev",
         "drupal/layout_builder_modal": "1.x-dev@dev",
         "drupal/linkit": "6.0.x-dev@dev",
         "drupal/login_history": "2.x-dev@dev as 1.x-dev@dev",
         "drupal/multiline_config": "1.x-dev@dev",
         "drupal/rdf": "^2.1",
+        "drupal/security_review": "2.0.x-dev@dev as 1.x-dev@dev",
         "drupal/seven": "^1.0@alpha",
-        "drupal/simple_sitemap": "4.x-dev@dev as 3.x-dev@dev",
         "drupal/status_messages": "4.x-dev@dev",
-        "drupal/taxonomy_access_fix": "4.x-dev@dev as 3.3.0",
         "drupal/thunder_admin": "4.x-dev@dev",
         "drupal/twig_field_value": "2.0.x-dev@dev",
-        "drupal/twig_tweak": "3.2.0 as 2.5.0",
         "drupal/username_enumeration_prevention": "1.x-dev@dev",
         "drupal/webform": "6.2.x-dev@dev",
         "drupal/x_originating_ip": "1.x-dev@dev",
         "drupal/yaml_content": "1.x-dev@dev",
         "drush/drush": "^11.0",
-        "mediacurrent/mis_profile": "^2.0",
-        "mediacurrent/rain_admin": "^2.0@beta",
-        "mediacurrent/rain_core": "^4.0",
-        "mediacurrent/rain_demo": "^3.0@beta",
-        "mediacurrent/rain_features": "^4.0@beta",
-        "mediacurrent/rain_theme": "^6.0",
+        "mediacurrent/mis_profile": "dev-feature/MCT-1422--d10",
+        "mediacurrent/rain_admin": "dev-feature/3317200--spaceless",
+        "mediacurrent/rain_core": "dev-feature/MCT-1422--d10",
+        "mediacurrent/rain_demo": "^4.0",
+        "mediacurrent/rain_features": "4.x-dev",
+        "mediacurrent/rain_theme": "^7.0",
         "mglaman/composer-drupal-lenient": "^1.0",
         "oomphinc/composer-installers-extender": "^2.0",
         "webflo/drupal-finder": "^1.0.0"
@@ -63,6 +65,7 @@
     "require-dev": {
         "dmore/behat-chrome-extension": "^1.4.0",
         "drupal/core-dev": "^10.0.0-beta2@beta",
+        "drupal/drupal-extension": "^5.0",
         "drush-ops/behat-drush-endpoint": "^9.4.1",
         "mediacurrent/ci-scripts": "^2.0.0",
         "mediacurrent/ci-tests": "dev-master",
@@ -108,6 +111,7 @@
     },
     "extra": {
         "composer-exit-on-patch-failure": true,
+        "enable-patching": true,
         "installer-types": [
             "bower-asset",
             "npm-asset"
@@ -149,9 +153,6 @@
             "drupal/inline_block_title_automatic": {
                 "3288020 - Automated Drupal 10 compatibility fixes": "https://www.drupal.org/files/issues/2022-06-15/inline_block_title_automatic.1.x-dev.rector.patch"
             },
-            "drupal/jquery_ui": {
-                "3277748 - Drupal 10 compatibility": "https://git.drupalcode.org/project/jquery_ui/-/merge_requests/4.patch"
-            },
             "drupal/jquery_ui_autocomplete": {
                 "3288098 - Automated Drupal 10 compatibility fixes": "https://www.drupal.org/files/issues/2022-06-16/jquery_ui_autocomplete.1.x-dev.rector.patch"
             },
@@ -163,12 +164,6 @@
             },
             "drupal/layout_builder_modal": {
                 "3288232 - Automated Drupal 10 compatibility fixes": "https://www.drupal.org/files/issues/2022-07-23/layout_builder_modal.1.x-dev.rector.patch"
-            },
-            "drupal/layout_builder_restrictions": {
-                "3257889 - Drupal 10 compatibility": "https://git.drupalcode.org/project/layout_builder_restrictions/-/merge_requests/16.patch"
-            },
-            "drupal/linkit": {
-                "3288339 - Drupal 10 compatibility": "https://www.drupal.org/files/issues/2022-10-26/3288339-35.patch"
             },
             "drupal/login_security": {
                 "3288378 - Automated Drupal 10 compatibility fixes": "https://www.drupal.org/files/issues/2022-08-22/login_security.2.x-dev.rector.patch"
@@ -182,17 +177,11 @@
             "drupal/paragraphs_features": {
                 "3297820 - Automated Drupal 10 compatibility fixes": "https://www.drupal.org/files/issues/2022-10-16/paragraphs_features-3297820-6.patch"
             },
-            "drupal/password_policy": {
-                "3304096 - Automated Drupal 10 compatibility fixes": "https://git.drupalcode.org/project/password_policy/-/merge_requests/39.patch"
-            },
             "drupal/search_api_exclude_entity": {
                 "3289509 - Automated Drupal 10 compatibility fixes": "https://www.drupal.org/files/issues/2022-06-16/search_api_exclude_entity.1.x-dev.rector.patch"
             },
             "drupal/seckit": {
                 "3289537 - Automated Drupal 10 compatibility fixes": "https://git.drupalcode.org/project/seckit/-/merge_requests/7.patch"
-            },
-            "drupal/security_review": {
-                "3289546 - Automated Drupal 10 compatibility fixes": "https://www.drupal.org/files/issues/2022-10-28/security_review-3289546-7.patch"
             },
             "drupal/session_limit": {
                 "3289573 - Automated Drupal 10 compatibility fixes": "https://www.drupal.org/files/issues/2022-07-23/session_limit.2.x-dev.rector.patch"
@@ -213,7 +202,7 @@
                 "3290374 - Automated Drupal 10 compatibility fixes": "https://www.drupal.org/files/issues/2022-08-26/3290374-5.patch"
             },
             "drupal/webform": {
-                "3262067 - Drupal 10 compatibility fixes": "https://git.drupalcode.org/project/webform/-/merge_requests/139.patch"
+                "3262067 - Drupal 10 compatibility fixes": "https://www.drupal.org/files/issues/2022-11-18/webform-d10-compatibility-3262067-19.patch"
             },
             "drupal/x_originating_ip": {
                 "3290724 - Automated Drupal 10 compatibility fixes": "https://www.drupal.org/files/issues/2022-06-16/x_originating_ip.1.x-dev.rector.patch"
@@ -223,17 +212,15 @@
             "allowed-list": [
                 "drupal/auto_entitylabel",
                 "drupal/block_content_template",
+                "drupal/gatsby",
                 "drupal/geolocation",
                 "drupal/guardr_core",
                 "drupal/hacked",
                 "drupal/inline_block_title_automatic",
-                "drupal/jquery_ui",
                 "drupal/jquery_ui_menu",
                 "drupal/jquery_ui_autocomplete",
                 "drupal/layout_builder_browser",
                 "drupal/layout_builder_modal",
-                "drupal/layout_builder_restrictions",
-                "drupal/linkit",
                 "drupal/login_security",
                 "drupal/mass_pwreset",
                 "drupal/multiline_config",
