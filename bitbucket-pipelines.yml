@@ -1,5 +1,5 @@
 
-image: mediacurrent/mc-bb-pipelines:PHP8.2
+image: mediacurrent/mc-bb-pipelines:PHP8.2-dev
 
 definitions:
   caches:
@@ -208,4 +208,4 @@ pipelines:
     - parallel:
       - step: *a11y-regression-test
       - step: *security-test
-      # - step: *visual-regression-test
+      - step: *visual-regression-test
