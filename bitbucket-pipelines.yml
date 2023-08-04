@@ -33,6 +33,9 @@ definitions:
           - chmod 600 ~/.ssh/id_rsa.pub
           - chmod 700 ~/.ssh
           - php --version
+          - ls -al /
+          - ls -al /root
+          - cat /root/.bashrc
           - source /root/.bashrc
           - composer selfupdate
           - composer validate --no-check-all --no-check-publish
