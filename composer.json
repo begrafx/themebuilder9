@@ -12,9 +12,11 @@
     "require": {
         "composer/installers": "^2.0",
         "cweagans/composer-patches": "^1.7",
+        "drupal/composer_deploy": "^1.7",
         "drupal/core-composer-scaffold": "^10.0",
         "drupal/core-recommended": "^10.0",
         "drupal/guardr_core": "^2.1",
+        "drupal/upgrade_status": "^4.3",
         "drush/drush": "^11 || ^12",
         "mediacurrent/ignite_core": "^1.0",
         "mediacurrent/ignite_demo": "^1.0",
