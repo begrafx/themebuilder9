@@ -10,12 +10,12 @@ definitions:
     docker:
       memory: 2048
     mysql:
-      image: mysql:8.0
-      environment:
-        MYSQL_DATABASE: 'drupal'
-        MYSQL_RANDOM_ROOT_PASSWORD: 'yes'
-        MYSQL_USER: 'drupal'
-        MYSQL_PASSWORD: 'drupal'
+      image: mariadb:latest
+      variables:
+        MARIADB_DATABASE: 'drupal'
+        MARIADB_RANDOM_ROOT_PASSWORD: 'yes'
+        MARIADB_USER: 'drupal'
+        MARIADB_PASSWORD: 'drupal'
   steps:
     - step: &build-test
         name: Build and test
