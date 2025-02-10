@@ -11,15 +11,15 @@ BASE_DIR=$(cd ${SCRIPT_DIR}/.. && pwd -P)
 
 cd ${BASE_DIR}
 
-COMPOSER_INSTALLED=$(command -v composer)
-
-if [ -z "${COMPOSER_INSTALLED}" ]; then
-  echo "Composer ( https://getcomposer.org/) not found, please install."
-  exit 1;
-fi
-
 if [ ! -d "${BASE_DIR}/vendor/mediacurrent/ci-scripts" ]; then
-  composer install
+
+  COMPOSER="composer"
+  # Proxy composer calls to DDEV if we're not in the DDEV container.
+  [[ ${IS_DDEV_PROJECT} ]] || COMPOSER="ddev composer"
+
+  echo "${COMPOSER} install"
+  ${COMPOSER} install
+
 fi
 
 CMD="${BASE_DIR}/vendor/bin/robo --load-from ${BASE_DIR}/scripts $@"

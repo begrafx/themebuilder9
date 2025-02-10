@@ -1,7 +1,5 @@
 # Composer template for Drupal projects
 
-[![Open in Gitpod](https://gitpod.io/button/open-in-gitpod.svg)](https://gitpod.io/#https://bitbucket.org/mediacurrent/drupal-project/src/10.x/)
-
 ## Documentation
 
 See full documentation for Ignite CMS at https://mediacurrent.gitbook.io/ignite-cms/
