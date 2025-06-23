@@ -63,7 +63,6 @@ class RoboFile extends \Robo\Tasks
       $this->taskPhpUnit($phpunit)
         ->option('disallow-test-output')
         ->option('strict-coverage')
-        ->option('-v')
         ->option('-d error_reporting=-1')
         ->configFile($this->_getProjectRoot() . '/' . $config_file)
         ->arg($this->_getProjectRoot() . '/' . $test_dir)
