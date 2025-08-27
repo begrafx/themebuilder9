@@ -34,7 +34,7 @@
         "drush-ops/behat-drush-endpoint": "^9.4.1",
         "ergebnis/composer-normalize": "^2.37",
         "mediacurrent/ci-scripts": "^2.0.0",
-        "mediacurrent/ci-tests": "dev-main",
+        "mediacurrent/ci-tests": "dev-MCT-1973-shared-pipelines",
         "mglaman/drupal-check": "^1.0",
         "phpro/grumphp-shim": "^2.5.0",
         "phpspec/prophecy-phpunit": "^2"
