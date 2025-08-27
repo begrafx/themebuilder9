@@ -20,6 +20,7 @@ definitions:
           - composer
           - composer-project-vendor
         script:
+          - composer --verbose install
           - chmod +x vendor/mediacurrent/ci-tests/tests/pipelines/build-test.sh
           - vendor/mediacurrent/ci-tests/tests/pipelines/build-test.sh
         services:
