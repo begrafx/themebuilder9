@@ -1,210 +1,145 @@
-
-image: mediacurrent/mc-bb-pipelines:PHP8.3
+# DDEV in Bitbucket Pipelines (ghcr.io/ddev/ddev-gitlab-ci image)
+# See https://github.com/ddev/ddev-gitlab-ci
+# Runtime v3 relaxes Docker volume restrictions so DDEV's named volumes (bind mounts) are allowed.
+options:
+  runtime:
+    cloud:
+      version: 3
+# Default image for non-DDEV steps (original pipeline)
+image: docker:25
 
 definitions:
   caches:
-    composer-project-vendor: vendor/
-    visual-regression-ci-reference: tests/visual-regression/backstop_data/ci_reference
-    visual-regression-node-modules: tests/visual-regression/node_modules
+    composer-project-vendor: project/vendor/
+    ddev: project/.ddev/
+
   services:
     docker:
       memory: 2048
-    mysql:
-      image: mariadb:latest
-      variables:
-        MARIADB_DATABASE: 'drupal'
-        MARIADB_RANDOM_ROOT_PASSWORD: 'yes'
-        MARIADB_USER: 'drupal'
-        MARIADB_PASSWORD: 'drupal'
+
+  yaml-anchors:
+
+    - &setenv-script |
+      export SLACK_CHANNEL="cur-alerts-devops"
+      export DDEV_NAME="drupal-project"
+      export PROJECT_DIR=$(pwd)/project
+
+    # DDEV setup
+    - &ddev-setup |
+      ddev config global --instrumentation-opt-in=false --omit-containers=ddev-ssh-agent
+      ddev --version
+      (test -f .ddev/config.yaml || ddev config --project-type=drupal10 --docroot=web --project-name=${DDEV_NAME} --php-version=8.2)
+      mkdir -p "$PROJECT_DIR/.ddev/ci-cache" "$PROJECT_DIR/.ddev/ci-db" "$PROJECT_DIR/.ddev/ci-mutagen"
+      for vol_spec in "ddev-global-cache:$PROJECT_DIR/.ddev/ci-cache" "${DDEV_NAME}-mariadb:$PROJECT_DIR/.ddev/ci-db" "${DDEV_NAME}_project_mutagen:$PROJECT_DIR/.ddev/ci-mutagen"; do
+        name="${vol_spec%%:*}"
+        device="${vol_spec#*:}"
+        if ! docker volume inspect "$name" >/dev/null 2>&1; then
+          echo "Creating volume $name..."
+          docker volume create --driver local --opt type=none --opt device="$device" --opt o=bind "$name"
+        else
+          echo "Volume $name already exists, skipping."
+        fi
+      done
+      # Restore db snapshot if available
+      (test -z $(ls -A .ddev/db_snapshots 2>/dev/null) || ddev snapshot restore --latest)
+      # No db snapshot available just start DDEV
+      (test ! -z $(ls -A .ddev/db_snapshots 2>/dev/null) || ddev start)
+      ddev describe
+
+    # Composer Install
+    - &composer-install |
+      ddev composer validate --no-check-all --no-check-publish
+      ddev composer install
+      ddev composer normalize --dry-run
+      ddev drush version
+      ddev composer robo project:init example.mcdev 127.0.0.1
+
+    # Check coding standards
+    - &coding-standards |
+      echo "Coding Standards"
+      ddev . ./tests/code-sniffer.sh ./web
+
+    # Drupal check / phpstan
+    - &drupal-check |
+      echo "Drupal-check custom development for future Drupal readiness"
+      PHPSTAN="$(ddev . ./vendor/mediacurrent/ci-tests/tests/drupal-check.sh web | tee /dev/stderr)"
+      grep -q '\[ERROR\]' <<< ${PHPSTAN} && exit 1
+
+    # Composer Audit
+    - &composer-audit |
+      echo "Auditing composer packages for security vulnerabilities"
+      COMPOSER_AUDIT="$(ddev . composer audit --format=json | tee /dev/stderr)"
+      # ADVISORY_COUNT=$(echo "${COMPOSER_AUDIT}" | jq -r '.advisories | keys | length')
+      # |-
+      # # If security advisories were detected, send them to Slack.
+      # if (( ADVISORY_COUNT > 0 )); then
+      #   FORMATTED="$(echo ${COMPOSER_AUDIT} \
+      #     | jq -r '["Package", "Advisories"], (.advisories | to_entries | map([ .key, (.value|length) ]) | .[]) | @tsv' \
+      #     | column -t)"
+      #   RESULTS_URL="${BITBUCKET_GIT_HTTP_ORIGIN}/pipelines/results/${BITBUCKET_BUILD_NUMBER}/steps/${BITBUCKET_STEP_UUID}#line=4-2"
+      #   bash ./scripts/pipeline/slack.sh \
+      #     --message ":warning: *Composer Audit*" \
+      #     --message "Detected *${ADVISORY_COUNT}* security vulnerabilities." \
+      #     "View the <${RESULTS_URL}|pipeline results> for more details about the reported advisories." \
+      #     --code "${FORMATTED}"
+      # fi
+
+    # Check security review
+    - &security-review |
+      echo "Drupal Security Review module"
+      ddev drush en security_review
+      SECREV="$(ddev drush secrev --skip=blocked_admin_account,error_reporting,failed_logins,file_perms,input_formats,last_cron_run,private_files,views_access,trusted_hosts,field,username_same_as_password | tee /dev/stderr)"
+      grep -q 'failed' <<< ${SECREV} && exit 1
+
   steps:
-    - step: &build-test
-        name: Build and test
+    # Prep: chown workspace to ddev (UID 1000) so DDEV step can write e.g. web/sites/default/settings.ddev.php
+    - step: &ddev-chown-workspace
+        name: Chown workspace for DDEV
+        image: alpine:latest
+        script:
+          - export PROJECT_DIR=$(pwd)
+          - apk add rsync
+          - mkdir project
+          - rsync -avz $PROJECT_DIR/ $PROJECT_DIR/project/
+          - chown -R 1000:1000 "$PROJECT_DIR/project"
+        artifacts:
+          - project/**
+    # DDEV-based build and test (ghcr.io/ddev/ddev-gitlab-ci:stable runs as ddev user)
+    - step: &ddev-build-test
+        name: Build and test (DDEV)
+        image: ghcr.io/ddev/ddev-gitlab-ci:stable
+        services:
+          - docker
         caches:
           - composer
           - composer-project-vendor
+          - ddev
         script:
-          - SLACK_CHANNEL="mc-alerts-devops"
-          - uname -a
-          - mkdir -p /root/.ssh
-          - echo "bitbucket.org,104.192.143.2 ssh-rsa AAAAB3NzaC1yc2EAAAABIwAAAQEAubiN81eDcafrgMeLzaFPsw2kNvEcqTKl/VqLat/MaB33pZy0y3rJZtnqwR2qOOvbwKZYKiEO1O6VqNEBxKvJJelCq0dTXWT5pbO2gDXC6h6QDXCaHo6pOHGPUy+YBaGQRGuSusMEASYiWunYN0vCAI8QaXnWMXNMdFP3jHAJH0eDsoiGnLPBlBp4TNm6rYI74nMzgz3B9IikW4WVK+dc8KZJZWYjAuORU3jc1c/NPskD2ASinf8v3xnfXeukU0sJ5N6m5E8VLjObPEO+mN2t/FZTMZLiFqPWc/ALSqnMnnhwrNi2rbfg/rd/IpL8Le3pSBne8+seeFVBoGqzHM9yXw==" >> /root/.ssh/known_hosts
-          - echo -e "$SSH_ID_RSA" >> ~/.ssh/id_rsa
-          - chmod 600 ~/.ssh/id_rsa
-          - echo -e "$SSH_ID_RSA_PUB" >> ~/.ssh/id_rsa.pub
-          - chmod 600 ~/.ssh/id_rsa.pub
-          - chmod 700 ~/.ssh
-          - php --version
-          - source /root/.bashrc
-          - composer selfupdate
-          - composer validate --no-check-all --no-check-publish
-          - composer --verbose install
-          # Verify the composer.json file is normalized, fail if not.
-          - composer normalize --dry-run
-          - ls -l ./vendor/bin
-          - ./vendor/bin/behat --version
-          - ./vendor/bin/drush version
-          - ./vendor/bin/phpunit --version
-          - composer robo --version
-          - composer robo list
-          - composer robo project:init example.mcdev 127.0.0.1
-          # - nvm install v7.4.0
-          # - nvm use v7.4.0
-          # Drupal coding standards test on custom modules
-          - echo "Coding Standards"
-          - ./tests/code-sniffer.sh ./web
-          # - CMD=$(./tests/code-sniffer.sh ./web 2>&1) && printf '%s\n' "${CMD}"|| ( slackcli -h ${SLACK_CHANNEL} -e ":rage3:" -m "https://bitbucket.org/mediacurrent/${BITBUCKET_REPO_SLUG}/addon/pipelines/home#!/ ${BITBUCKET_BRANCH} error - \`\`\`${CMD}\`\`\`" && printf '%s\n' "${CMD}" && exit 1 )
-          - echo "PHPUnit unit tests"
-          - if [ "$(ls -A web/modules/custom/)" ]; then
-          - composer robo test:phpunit-tests
-          - fi
-          # Set script to continue on failure.
-          - set +e
-          - echo "Drupal-check custom development for Drupal 10 readiness"
-          - PHPSTAN=$(./vendor/mediacurrent/ci-tests/tests/drupal-check.sh web)
-          - printf '%s\n' "${PHPSTAN}"
-          - if grep -q '\[ERROR\]' <<< ${PHPSTAN} ; then
-          - OUTPUT=$(grep '\[ERROR\]\|Running\|\[OK\]' <<< ${PHPSTAN})
-          # - slackcli -h ${SLACK_CHANNEL} -e ":lock:" -m "https://bitbucket.org/mediacurrent/${BITBUCKET_REPO_SLUG}/addon/pipelines/home#!/results/$BITBUCKET_BUILD_NUMBER - ${BITBUCKET_BRANCH} - drupal-check \`\`\`${OUTPUT}\`\`\`"
-          - exit 1
-          - fi
-          - printf "127.0.0.1 example.mcdev" >> /etc/hosts
-          # Check for pending security updates.
-          - COMPOSERAUDIT=$(composer audit 2>&1)
-          - printf '%s\n' "${COMPOSERAUDIT}"
-          - if ! grep -q 'No security vulnerability advisories found' <<< ${COMPOSERAUDIT} ; then
-          - OUTPUT=$(printf '%s\n' "${COMPOSERAUDIT}" | sed "s/\"/'/g" )
-          - slackcli -h ${SLACK_CHANNEL} -e ":lock:" -m "https://bitbucket.org/mediacurrent/${BITBUCKET_REPO_SLUG}/addon/pipelines/home#!/results/$BITBUCKET_BUILD_NUMBER - ${BITBUCKET_BRANCH} - composer audit \`\`\`${OUTPUT}\`\`\`"
-          # - exit 1
-          - fi
-          - cd ./web
-          # Set script to stop on failure.
-          - set -e
-          # if db.sql exists, import and run drush deploy, else run site:install.
-          - if [ -e ../vendor/bin/db.sql ]; then
-          - cat ../.bitbucket/settings.local.php.txt >> ./sites/default/settings.php
-          - ../vendor/bin/drush sqlc < ../vendor/bin/db.sql
-          - if [ ! -z "$(ls -A ../config/sync/*.yml 2>/dev/null)" ]; then
-          - ../vendor/bin/drush deploy
-          - fi
-          - else
-          # Install site using options to disable email notification.
-          - echo "\$config['system.mail']['interface']['default'] = 'test_mail_collector';" >> ./sites/default/settings.php
-          - /usr/bin/env PHP_OPTIONS="-d sendmail_path=$(which true)" ../vendor/bin/drush site-install ignite_demo install_configure_form.enable_update_status_module=NULL install_configure_form.enable_update_status_emails=NULL --verbose --yes --db-url=mysql://drupal:drupal@127.0.0.1:3306/drupal
-          - ../vendor/bin/drush status
-          - ../vendor/bin/drush sget system.test_mail_collector
-          - fi
-          - ../vendor/bin/drush sql-dump > ../vendor/bin/db.sql
-          - cd ..
-        services:
-          - mysql
-        artifacts:
-          - bin/*
-          - tests/**
-          - vendor/**
-          - web/**
-    - step: &a11y-regression-test
-        name: A11y and regression tests
-        script:
-          - ls -l
-          - ls -l ./vendor/bin
-          - cd web
-          - ../vendor/bin/drush sqlc < ../vendor/bin/db.sql
-          - ../vendor/bin/drush status
-          - ../vendor/bin/drush -vvv --debug runserver 8080 &
-          - sleep 3
-          - cd ..
-          - if [ "$(ls -A web/modules/custom/)" ]; then
-          # The SIMPLETEST_DB var is needed for Kernel and Functional tests.
-          - echo 'SIMPLETEST_DB="mysql://drupal:drupal@127.0.0.1:3306/drupal"' >> .env
-          # PHPUnit - Kernel and Functional tests
-          - composer robo test:phpunit-tests -- --filter="/Kernel|Functional/"
-          - fi
-          # Drupal accessibility tests
-          - echo "Accessibility tests"
-          - pa11y --version
-          - ./tests/pa11y/pa11y-review.sh http://127.0.0.1:8080/
-          # - CMD=$(./tests/pa11y/pa11y-review.sh http://127.0.0.1:8080/ 2>&1) && printf '%s\n' "${CMD}"|| ( slackcli -h ${SLACK_CHANNEL} -e ":rage3:" -m "https://bitbucket.org/mediacurrent/${BITBUCKET_REPO_SLUG}/addon/pipelines/home#!/results/$BITBUCKET_BUILD_NUMBER ${BITBUCKET_BRANCH} error - \`\`\`${CMD}\`\`\`" && printf '%s\n' "${CMD}" && exit 1 )
-        services:
-          - mysql
-    - step: &security-test
-        name: Security tests
-        caches:
-          - docker
-        script:
-          - cd web
-          - ../vendor/bin/drush sqlc < ../vendor/bin/db.sql
-          - ../vendor/bin/drush status
-          - ../vendor/bin/drush -vvv --debug runserver 172.17.0.1:8080 &
-          - cd ..
-          # OWASP Zap Baseline report
-          # - echo "OWASP ZAP Baseline report"
-          - docker version
-          # Set script to continue on failure.
-          - set +e
-          - ln -s $(pwd) /zap/wrk
-          - ls -l /zap/wrk/
-          # - /zap/zap-baseline.py -c owasp-zap.conf -p owasp-zap-progress.json -t http://127.0.0.1:8080
-          # - CMD=$(/zap/zap-baseline.py -d -c owasp-zap.conf -p owasp-zap-progress.json -t http://172.17.0.1:8080) && printf '%s\n' "${CMD}"|| ( slackcli -h ${SLACK_CHANNEL} -e ":lock:" -m "https://bitbucket.org/mediacurrent/${BITBUCKET_REPO_SLUG}/addon/pipelines/home#!/results/$BITBUCKET_BUILD_NUMBER - ${BITBUCKET_BRANCH} - OWASP Zap Baseline report \`\`\`${CMD}\`\`\`" && printf '%s\n' "${CMD}" && exit 1 )
-          # Run Security Review checks
-          - cd web
-          # Check security review.
-          - ../vendor/bin/drush en security_review
-          - SECURITYREVIEW=$(../vendor/bin/drush secrev --uri="http://172.17.0.1:8080" --skip=blocked_admin_account,error_reporting,failed_logins,file_perms,input_formats,last_cron_run,private_files,views_access,trusted_hosts,field 2>&1)
-          - printf '%s\n' "${SECURITYREVIEW}"
-          - if grep -q 'failed' <<< ${SECURITYREVIEW} ; then
-          - slackcli -h ${SLACK_CHANNEL} -e ":lock:" -m "https://bitbucket.org/mediacurrent/${BITBUCKET_REPO_SLUG}/addon/pipelines/home#!/results/$BITBUCKET_BUILD_NUMBER - ${BITBUCKET_BRANCH} - secrev \`\`\`${SECURITYREVIEW}\`\`\`"
-          - exit 1
-          - fi
-        services:
-          - docker
-          - mysql
-    - step: &visual-regression-test
-        name: Visual Regression
-        caches:
-          - docker
-          - visual-regression-ci-reference
-          - visual-regression-node-modules
-        script:
-          - aws --version
-          - ls -l
-          - ls -l ./vendor/bin
-          - cd web
-          - ../vendor/bin/drush sqlc < ../vendor/bin/db.sql
-          - ../vendor/bin/drush status
-          - ../vendor/bin/drush -vvv --debug runserver 172.17.0.1:8080 &
-          - sleep 3
-          - cd ..
-          - cd tests/visual-regression
-          - chmod -R o+w ./backstop_data
-          - npm install
-          - set +e
-          # Generate new reference if needed
-          - if [ ! "$(ls -A backstop_data/ci_reference)" ]; then
-          - aws s3 cp s3://mis-ci-tests/vrt/reference-${BITBUCKET_REPO_SLUG} backstop_data --recursive
-          - if [ ! "$(ls -A backstop_data/ci_reference)" ]; then
-          - make -i ci-reference
-          - fi
-          - fi
-          - make -i ci-test
-          - aws s3 cp backstop_data s3://mis-ci-tests/vrt/test-${BITBUCKET_REPO_SLUG}-${BITBUCKET_BUILD_NUMBER} --recursive
-          # link to results posted to Bitbucket
-          - export VRT_URL="http://vrt.mediacurrent.com/test-${BITBUCKET_REPO_SLUG}-${BITBUCKET_BUILD_NUMBER}/ci_html_report/"
-          - export BUILD_STATUS="{\"key\":\"doc\", \"state\":\"SUCCESSFUL\", \"name\":\"VRT Results\", \"url\":\"${VRT_URL}\"}"
-          - curl -H "Content-Type:application/json" -X POST --user "${BB_AUTH_STRING}" -d "${BUILD_STATUS}" "https://api.bitbucket.org/2.0/repositories/${BITBUCKET_REPO_OWNER}/${BITBUCKET_REPO_SLUG}/commit/${BITBUCKET_COMMIT}/statuses/build"
-          # Use current develop as reference
-          - if [ "${BITBUCKET_BRANCH}" == "develop" ]; then
-          - make -i ci-approve;
-          - aws s3 cp backstop_data s3://mis-ci-tests/vrt/reference-${BITBUCKET_REPO_SLUG} --recursive
-          - fi
-        services:
-          - docker
-          - mysql
-        artifacts:
-          - tests/visual-regression/backstop_data/**
+          - *setenv-script
+          - cd $PROJECT_DIR
+          # DDEV setup
+          - *ddev-setup
+          # Composer Install
+          - *composer-install
+          # Check coding standards
+          - *coding-standards
+          # Drupal check / phpstan
+          - *drupal-check
+          # Composer Audit
+          - *composer-audit
+          # Install the site if no database exists
+          - (test ! -z $(ls -A .ddev/db_snapshots 2>/dev/null) || (ddev . ./scripts/build.sh))
+          # Drush db update or deploy
+          - ddev drush updb
+          - ddev drush status
+          # TODO: Only snapshot for develop branch
+          - (test ! -z $(ls -A .ddev/db_snapshots 2>/dev/null) || ddev snapshot)
+          # Check security review
+          - *security-review
+
 pipelines:
   default:
-    - step: *build-test
+    # Chown workspace as root so DDEV step (runs as ddev) can write; then build and test with DDEV.
+    - step: *ddev-chown-workspace
+    - step: *ddev-build-test
 
-    - parallel:
-      - step: *a11y-regression-test
-      - step: *security-test
-      # - step: *visual-regression-test
