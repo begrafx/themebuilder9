@@ -152,7 +152,6 @@ definitions:
         script:
           - *setenv-script
           - cd $PROJECT_DIR
-          - rm .ddev/db_snapshots/*
           - *ddev-setup
           - ddev drush status
           - *security-review
