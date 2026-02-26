@@ -134,7 +134,26 @@ definitions:
           - ddev drush status
           # TODO: Only snapshot for develop branch
           - (test ! -z $(ls -A .ddev/db_snapshots 2>/dev/null) || ddev snapshot)
-          # Check security review
+
+        artifacts:
+          - project/**
+          - web/**
+          - vendor/**
+
+    # Security review (DDEV): uses same setup and volumes pattern, runs after build
+    - step: &ddev-security-review
+        name: Security review (DDEV)
+        image: ghcr.io/ddev/ddev-gitlab-ci:stable
+        services:
+          - docker
+        caches:
+          - composer-project-vendor
+          - ddev
+        script:
+          - *setenv-script
+          - cd $PROJECT_DIR
+          - *ddev-setup
+          - ddev drush status
           - *security-review
 
 pipelines:
@@ -142,4 +161,5 @@ pipelines:
     # Chown workspace as root so DDEV step (runs as ddev) can write; then build and test with DDEV.
     - step: *ddev-chown-workspace
     - step: *ddev-build-test
+    - step: *ddev-security-review
 
