@@ -147,6 +147,6 @@
         "post-update-cmd": [
             "DrupalProject\\composer\\ScriptHandler::createRequiredFiles"
         ],
-        "robo": "$(pwd)/bin/robo --ansi --load-from $(pwd)/scripts"
+        "robo": "$(pwd)/vendor/bin/robo --ansi --load-from $(pwd)/scripts"
     }
 }
