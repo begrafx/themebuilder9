@@ -23,6 +23,7 @@ definitions:
       export SLACK_CHANNEL="cur-alerts-devops"
       export DDEV_NAME="drupal-project"
       export PROJECT_DIR=$(pwd)/project
+      export PHP_VERSION=8.3
 
     # DDEV setup
     - &ddev-setup |
@@ -44,31 +45,33 @@ definitions:
       (test -z $(ls -A .ddev/db_snapshots 2>/dev/null) || ddev snapshot restore --latest)
       # No db snapshot available just start DDEV
       (test ! -z $(ls -A .ddev/db_snapshots 2>/dev/null) || ddev start)
+      # Install the site if no database exists
+      (test ! -z $(ls -A .ddev/db_snapshots 2>/dev/null) || (ddev . ./scripts/build.sh))
       ddev describe
 
     # Composer Install
     - &composer-install |
-      ddev composer validate --no-check-all --no-check-publish
-      ddev composer install
-      ddev composer normalize --dry-run
-      ddev drush version
-      ddev composer robo project:init example.mcdev 127.0.0.1
+      composer validate --no-check-all --no-check-publish
+      composer install
+      composer normalize --dry-run
+      ./vendor/bin/drush version
+      composer robo project:init example.mcdev 127.0.0.1
 
     # Check coding standards
     - &coding-standards |
       echo "Coding Standards"
-      ddev . ./tests/code-sniffer.sh ./web
+      ./tests/code-sniffer.sh ./web
 
     # Drupal check / phpstan
     - &drupal-check |
       echo "Drupal-check custom development for future Drupal readiness"
-      PHPSTAN="$(ddev . ./vendor/mediacurrent/ci-tests/tests/drupal-check.sh web | tee /dev/stderr)"
+      PHPSTAN="$(./vendor/mediacurrent/ci-tests/tests/drupal-check.sh web | tee /dev/stderr)"
       grep -q '\[ERROR\]' <<< ${PHPSTAN} && exit 1
 
     # Composer Audit
     - &composer-audit |
       echo "Auditing composer packages for security vulnerabilities"
-      COMPOSER_AUDIT="$(ddev . composer audit --format=json | tee /dev/stderr)"
+      COMPOSER_AUDIT="$(composer audit --format=json | tee /dev/stderr)"
       # ADVISORY_COUNT=$(echo "${COMPOSER_AUDIT}" | jq -r '.advisories | keys | length')
       # |-
       # # If security advisories were detected, send them to Slack.
@@ -102,6 +105,8 @@ definitions:
           - composer-project-vendor
         script:
           - *setenv-script
+          # TODO read PHP version from DDEV config.yaml
+          - update-alternatives --set php /usr/bin/php${PHP_VERSION}
           - php --version
           - composer --version
           - node --version
@@ -144,16 +149,6 @@ definitions:
           - cd $PROJECT_DIR
           # DDEV setup
           - *ddev-setup
-          # Composer Install
-          - *composer-install
-          # Check coding standards
-          - *coding-standards
-          # Drupal check / phpstan
-          - *drupal-check
-          # Composer Audit
-          - *composer-audit
-          # Install the site if no database exists
-          - (test ! -z $(ls -A .ddev/db_snapshots 2>/dev/null) || (ddev . ./scripts/build.sh))
           # Drush db update or deploy
           - ddev drush updb
           - ddev drush status
@@ -178,11 +173,14 @@ definitions:
           - *setenv-script
           - cd $PROJECT_DIR
           - *ddev-setup
+          # Drush db update or deploy
+          - ddev drush updb
           - ddev drush status
           - *security-review
 
 pipelines:
   default:
+    - step: *static-tests
     # Chown workspace as root so DDEV step (runs as ddev) can write; then build and test with DDEV.
     - step: *ddev-chown-workspace
     - step: *ddev-build-test
