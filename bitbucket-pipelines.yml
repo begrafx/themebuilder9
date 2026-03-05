@@ -6,7 +6,7 @@ options:
     cloud:
       version: 3
 # Default image for non-DDEV steps (original pipeline)
-image: docker:25
+image: ddev/ddev-webserver:latest
 
 definitions:
   caches:
@@ -92,6 +92,31 @@ definitions:
       grep -q 'failed' <<< ${SECREV} && exit 1
 
   steps:
+
+    # DDEV-based build and test (ghcr.io/ddev/ddev-gitlab-ci:stable runs as ddev user)
+    - step: &static-tests
+        name: Static tests
+        image: ddev/ddev-webserver:latest
+        caches:
+          - composer
+          - composer-project-vendor
+        script:
+          - *setenv-script
+          - php --version
+          - composer --version
+          - node --version
+          # Composer Install
+          - *composer-install
+          # Check coding standards
+          - *coding-standards
+          # Drupal check / phpstan
+          - *drupal-check
+          # Composer Audit
+          - *composer-audit
+
+        artifacts:
+          - web/**
+          - vendor/**
     # Prep: chown workspace to ddev (UID 1000) so DDEV step can write e.g. web/sites/default/settings.ddev.php
     - step: &ddev-chown-workspace
         name: Chown workspace for DDEV
