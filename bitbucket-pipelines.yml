@@ -25,6 +25,11 @@ definitions:
       export PHP_VERSION=8.3
       export PATH=$PATH:./vendor/bin
 
+    # Shared preamble for PHP steps: cd project and set PHP version (use after *setenv-script)
+    - &php-step-preamble |
+      cd $PROJECT_DIR
+      update-alternatives --set php /usr/bin/php${PHP_VERSION}
+
     # DDEV setup
     - &ddev-setup |
       ddev config global --instrumentation-opt-in=false --omit-containers=ddev-ssh-agent
@@ -58,14 +63,15 @@ definitions:
       SECREV="$(ddev drush secrev --skip=blocked_admin_account,error_reporting,failed_logins,file_perms,input_formats,last_cron_run,private_files,views_access,trusted_hosts,field,username_same_as_password | tee /dev/stderr)"
       grep -q 'failed' <<< ${SECREV} && exit 1
 
+
+
   steps:
     - step: &composer-install
         name: Install dependencies
         script:
           # TODO read PHP version from DDEV config.yaml
           - *setenv-script
-          - cd $PROJECT_DIR
-          - update-alternatives --set php /usr/bin/php${PHP_VERSION}
+          - *php-step-preamble
           - composer --version
           - node --version
           - composer self-update
@@ -92,9 +98,8 @@ definitions:
         script:
           # TODO read PHP version from DDEV config.yaml
           - *setenv-script
-          - cd $PROJECT_DIR
+          - *php-step-preamble
           - ls -l
-          - update-alternatives --set php /usr/bin/php${PHP_VERSION}
           - (test ! -z $(ls -A tests/ 2>/dev/null) || composer robo project:init ${DDEV_NAME}.ddev.site)
           - bash ./tests/code-sniffer.sh web
 
@@ -103,8 +108,7 @@ definitions:
         script:
           # TODO read PHP version from DDEV config.yaml
           - *setenv-script
-          - cd $PROJECT_DIR
-          - update-alternatives --set php /usr/bin/php${PHP_VERSION}
+          - *php-step-preamble
           - PHPSTAN="$(./vendor/mediacurrent/ci-tests/tests/drupal-check.sh web | tee /dev/stderr)"
           - grep -q '\[ERROR\]' <<< ${PHPSTAN} && exit 1
 
@@ -113,8 +117,7 @@ definitions:
         script:
           # TODO read PHP version from DDEV config.yaml
           - *setenv-script
-          - cd $PROJECT_DIR
-          - update-alternatives --set php /usr/bin/php${PHP_VERSION}
+          - *php-step-preamble
           - echo "Auditing composer packages for security vulnerabilities"
           - COMPOSER_AUDIT="$(composer audit --format=json | tee /dev/stderr)"
           - ADVISORY_COUNT=$(echo "${COMPOSER_AUDIT}" | jq -r '.advisories | keys | length')
@@ -162,7 +165,7 @@ definitions:
               CACHES: ["ddev"]
 
 pipelines:
-  default:
+  default: &default-pipeline
     # Chown workspace as root so DDEV step (runs as ddev) can write; then build and test with DDEV.
     - step: *ddev-chown-workspace
     - step: *composer-install
@@ -173,3 +176,7 @@ pipelines:
           - step: *drupal-readiness
           - step: *composer-audit
           - step: *ddev-build-test
+
+  pull-requests:
+    '**':
+      *default-pipeline
