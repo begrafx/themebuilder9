@@ -48,6 +48,7 @@ definitions:
       # Install the site if no database exists
       (test ! -z $(ls -A config/config.yml 2>/dev/null) || ddev composer robo project:init ${DDEV_NAME}.ddev.site)
       (test ! -z $(ls -A .ddev/db_snapshots 2>/dev/null) || (ddev . ./scripts/build.sh))
+      (test ! -z $(ls -A .ddev/db_snapshots 2>/dev/null) || ddev snapshot)
       ddev describe
 
     # Check security review
@@ -150,9 +151,15 @@ definitions:
           - (test -z $(ls -A ./config/sync/*.yml 2>/dev/null) || ddev drush deploy)
           - (test ! -z $(ls -A ./config/sync/*.yml 2>/dev/null) || ddev drush updb)
           - ddev drush status
-          # TODO: Only snapshot for develop branch
-          - (test ! -z $(ls -A .ddev/db_snapshots 2>/dev/null) || ddev snapshot)
           - *security-review
+        after-script:
+          # Clear Pipelines cache if the default branch is updated
+          - if [ "develop" != "${BITBUCKET_BRANCH}" ]; then echo "Skipping cache clear"; exit 0; fi
+          - pipe: atlassian/bitbucket-clear-cache:3.6.3
+            variables:
+              ATLASSIAN_ACCOUNT_EMAIL: $ATLASSIAN_ACCOUNT_EMAIL
+              ATLASSIAN_API_TOKEN: $ATLASSIAN_API_TOKEN
+              CACHES: ["ddev"]
 
 pipelines:
   default:
@@ -166,7 +173,3 @@ pipelines:
           - step: *drupal-readiness
           - step: *composer-audit
           - step: *ddev-build-test
-
-
-
-
