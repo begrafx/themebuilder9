@@ -10,36 +10,6 @@ image: ddev/ddev-webserver:latest
 
 definitions:
   caches:
-    composer-cache-dir:
-      path: /mnt/ddev-global-cache/composer/
-      key:
-        files:
-          - composer.*
-    composer-project-vendor:
-      path: project/vendor/
-      key:
-        files:
-          - composer.*
-    composer-project-core:
-      path: project/web/core/
-      key:
-        files:
-          - composer.*
-    composer-project-modules:
-      path: project/web/modules/contrib/
-      key:
-        files:
-          - composer.*
-    composer-project-themes:
-      path: project/web/themes/contrib/
-      key:
-        files:
-          - composer.*
-    composer-project-libraries:
-      path: project/web/themes/contrib/
-      key:
-        files:
-          - composer.*
     ddev:
       path: project/.ddev/
 
@@ -90,13 +60,6 @@ definitions:
   steps:
     - step: &composer-install
         name: Install dependencies
-        caches:
-          - composer-cache-dir
-          - composer-project-vendor
-          - composer-project-core
-          - composer-project-modules
-          - composer-project-themes
-          - composer-project-libraries
         script:
           # TODO read PHP version from DDEV config.yaml
           - *setenv-script
@@ -123,6 +86,74 @@ definitions:
         artifacts:
           - project/**
 
+    - step: &coding-standards
+        name: Code Standards
+        script:
+          # TODO read PHP version from DDEV config.yaml
+          - *setenv-script
+          - cd $PROJECT_DIR
+          - ls -l
+          - update-alternatives --set php /usr/bin/php${PHP_VERSION}
+          - (test ! -z $(ls -A tests/ 2>/dev/null) || composer robo project:init ${DDEV_NAME}.ddev.site)
+          - bash ./tests/code-sniffer.sh web
+
+    - step: &drupal-readiness
+        name: Drupal Readiness
+        script:
+          # TODO read PHP version from DDEV config.yaml
+          - *setenv-script
+          - cd $PROJECT_DIR
+          - update-alternatives --set php /usr/bin/php${PHP_VERSION}
+          - PHPSTAN="$(./vendor/mediacurrent/ci-tests/tests/drupal-check.sh web | tee /dev/stderr)"
+          - grep -q '\[ERROR\]' <<< ${PHPSTAN} && exit 1
+
+    - step: &composer-audit
+        name: Composer Audit
+        script:
+          # TODO read PHP version from DDEV config.yaml
+          - *setenv-script
+          - cd $PROJECT_DIR
+          - update-alternatives --set php /usr/bin/php${PHP_VERSION}
+          - echo "Auditing composer packages for security vulnerabilities"
+          - COMPOSER_AUDIT="$(composer audit --format=json | tee /dev/stderr)"
+          - ADVISORY_COUNT=$(echo "${COMPOSER_AUDIT}" | jq -r '.advisories | keys | length')
+          - |-
+            # If security advisories were detected, send them to Slack.
+            if (( ADVISORY_COUNT > 0 )); then
+              FORMATTED="$(echo ${COMPOSER_AUDIT} \
+                | jq -r '["Package", "Advisories"], (.advisories | to_entries | map([ .key, (.value|length) ]) | .[]) | @tsv' \
+                | awk -F'\t' '{printf "%-50s %s\n", $1, $2}')"
+              printf '%s\n' "$FORMATTED"
+              RESULTS_URL="${BITBUCKET_GIT_HTTP_ORIGIN}/pipelines/results/${BITBUCKET_BUILD_NUMBER}/steps/${BITBUCKET_STEP_UUID}#line=6-1"
+              printf '%s\n' "$RESULTS_URL"
+              bash ./vendor/mediacurrent/ci-scripts/scripts/pipeline/slack.sh \
+                --message ":warning: *Composer Audit*" \
+                --message "Detected *${ADVISORY_COUNT}* security vulnerabilities." \
+                "View the <${RESULTS_URL}|pipeline results> for more details about the reported advisories." \
+                --code "${FORMATTED}"
+            fi
+
+    # DDEV-based build and test (ghcr.io/ddev/ddev-gitlab-ci:stable runs as ddev user)
+    - step: &ddev-build-test
+        name: Build and test (DDEV)
+        image: ghcr.io/ddev/ddev-gitlab-ci:stable
+        services:
+          - docker
+        caches:
+          - ddev
+        script:
+          - *setenv-script
+          - cd $PROJECT_DIR
+          # DDEV setup
+          - *ddev-setup
+          # Drush db update or deploy
+          - (test -z $(ls -A ./config/sync/*.yml 2>/dev/null) || ddev drush deploy)
+          - (test ! -z $(ls -A ./config/sync/*.yml 2>/dev/null) || ddev drush updb)
+          - ddev drush status
+          # TODO: Only snapshot for develop branch
+          - (test ! -z $(ls -A .ddev/db_snapshots 2>/dev/null) || ddev snapshot)
+          - *security-review
+
 pipelines:
   default:
     # Chown workspace as root so DDEV step (runs as ddev) can write; then build and test with DDEV.
@@ -131,71 +162,11 @@ pipelines:
     - parallel:
         fail-fast: true
         steps:
-          - step:
-              name: Code Standards
-              script:
-                # TODO read PHP version from DDEV config.yaml
-                - *setenv-script
-                - cd $PROJECT_DIR
-                - ls -l
-                - update-alternatives --set php /usr/bin/php${PHP_VERSION}
-                - (test ! -z $(ls -A tests/ 2>/dev/null) || composer robo project:init ${DDEV_NAME}.ddev.site)
-                - bash ./tests/code-sniffer.sh web
-          - step:
-              name: Drupal Readiness
-              script:
-                # TODO read PHP version from DDEV config.yaml
-                - *setenv-script
-                - cd $PROJECT_DIR
-                - update-alternatives --set php /usr/bin/php${PHP_VERSION}
-                - PHPSTAN="$(./vendor/mediacurrent/ci-tests/tests/drupal-check.sh web | tee /dev/stderr)"
-                - grep -q '\[ERROR\]' <<< ${PHPSTAN} && exit 1
-          - step:
-              name: Composer Audit
-              script:
-                # TODO read PHP version from DDEV config.yaml
-                - *setenv-script
-                - cd $PROJECT_DIR
-                - update-alternatives --set php /usr/bin/php${PHP_VERSION}
-                - echo "Auditing composer packages for security vulnerabilities"
-                - COMPOSER_AUDIT="$(composer audit --format=json | tee /dev/stderr)"
-                - ADVISORY_COUNT=$(echo "${COMPOSER_AUDIT}" | jq -r '.advisories | keys | length')
-                - |-
-                  # If security advisories were detected, send them to Slack.
-                  if (( ADVISORY_COUNT > 0 )); then
-                    FORMATTED="$(echo ${COMPOSER_AUDIT} \
-                      | jq -r '["Package", "Advisories"], (.advisories | to_entries | map([ .key, (.value|length) ]) | .[]) | @tsv' \
-                      | awk -F'\t' '{printf "%-50s %s\n", $1, $2}')"
-                    printf '%s\n' "$FORMATTED"
-                    RESULTS_URL="${BITBUCKET_GIT_HTTP_ORIGIN}/pipelines/results/${BITBUCKET_BUILD_NUMBER}/steps/${BITBUCKET_STEP_UUID}#line=6-1"
-                    printf '%s\n' "$RESULTS_URL"
-                    bash ./vendor/mediacurrent/ci-scripts/scripts/pipeline/slack.sh \
-                      --message ":warning: *Composer Audit*" \
-                      --message "Detected *${ADVISORY_COUNT}* security vulnerabilities." \
-                      "View the <${RESULTS_URL}|pipeline results> for more details about the reported advisories." \
-                      --code "${FORMATTED}"
-                  fi
+          - step: *coding-standards
+          - step: *drupal-readiness
+          - step: *composer-audit
+          - step: *ddev-build-test
 
-          # DDEV-based build and test (ghcr.io/ddev/ddev-gitlab-ci:stable runs as ddev user)
-          - step: &ddev-build-test
-              name: Build and test (DDEV)
-              image: ghcr.io/ddev/ddev-gitlab-ci:stable
-              services:
-                - docker
-              caches:
-                - composer-cache-dir
-                - ddev
-              script:
-                - *setenv-script
-                - cd $PROJECT_DIR
-                # DDEV setup
-                - *ddev-setup
-                # Drush db update or deploy
-                - (test -z $(ls -A ./config/sync/*.yml 2>/dev/null) || ddev drush deploy)
-                - (test ! -z $(ls -A ./config/sync/*.yml 2>/dev/null) || ddev drush updb)
-                - ddev drush status
-                # TODO: Only snapshot for develop branch
-                - (test ! -z $(ls -A .ddev/db_snapshots 2>/dev/null) || ddev snapshot)
-                - *security-review
+
 
 
