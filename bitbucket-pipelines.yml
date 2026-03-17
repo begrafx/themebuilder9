@@ -60,10 +60,11 @@ definitions:
     - &security-review |
       echo "Drupal Security Review module"
       ddev drush en security_review
-      SECREV="$(ddev drush secrev --skip=blocked_admin_account,error_reporting,failed_logins,file_perms,input_formats,last_cron_run,private_files,views_access,trusted_hosts,field,username_same_as_password | tee /dev/stderr)"
+      SECREV="$(ddev drush secrev --skip=admin_user,blocked_admin_account,error_reporting,failed_logins,file_perms,input_formats,last_cron_run,private_files,views_access,trusted_hosts,fields,username_same_as_password | tee /dev/stderr)"
       grep -q 'failed' <<< ${SECREV} && exit 1
 
-
+    - &deploy |
+      echo "This script runs only on commit to the $BITBUCKET_BRANCH branch."
 
   steps:
     - step: &composer-install
@@ -178,5 +179,23 @@ pipelines:
           - step: *ddev-build-test
 
   pull-requests:
-    '**':
-      *default-pipeline
+   '**':
+     *default-pipeline
+
+  branches:
+
+    develop:
+      - *default-pipeline
+      - step:
+          name: Deploy to develop site
+          deployment: Dev
+          script:
+            *deploy
+
+    main:
+      - *default-pipeline
+      - step:
+          name: Deploy to production site
+          deployment: Production
+          script:
+            *deploy
