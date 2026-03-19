@@ -22,8 +22,18 @@ definitions:
       echo "Set environment variables"
       export SLACK_CHANNEL="cur-alerts-devops"
       export DDEV_NAME="drupal-project"
-      export DOCROOT="web"
-      export PHP_VERSION=8.3
+      # If docroot is set, use that value
+      if [ -f config/config.yml ]; then
+        DOCROOT=$(yq '.project_drupal_root' config/config.yml 2>/dev/null)
+      fi
+      [ -z "$DOCROOT" ] || [ "$DOCROOT" = "null" ] && DOCROOT="web"
+      export DOCROOT
+      # If PHP version is set, use that value
+      if [ -f .ddev/config.yaml ]; then
+        PHP_VERSION=$(yq '.php_version' .ddev/config.yaml 2>/dev/null)
+      fi
+      [ -z "$PHP_VERSION" ] || [ "$PHP_VERSION" = "null" ] && PHP_VERSION="8.3"
+      export PHP_VERSION
       export PROJECT_DIR=$(pwd)/project
       export PATH=$PATH:./vendor/bin
 
@@ -44,7 +54,7 @@ definitions:
       echo "DDEV Setup"
       ddev config global --instrumentation-opt-in=false --omit-containers=ddev-ssh-agent
       ddev --version
-      (test -f .ddev/config.yaml || ddev config --project-type=drupal10 --docroot=${DOCROOT} --project-name=${DDEV_NAME} --php-version=8.2)
+      (test -f .ddev/config.yaml || ddev config --project-type=drupal11 --docroot=${DOCROOT} --project-name=${DDEV_NAME} --php-version=${PHP_VERSION})
       mkdir -p "$PROJECT_DIR/.ddev/ci-cache" "$PROJECT_DIR/.ddev/ci-db" "$PROJECT_DIR/.ddev/ci-mutagen"
       for vol_spec in "ddev-global-cache:$PROJECT_DIR/.ddev/ci-cache" "${DDEV_NAME}-mariadb:$PROJECT_DIR/.ddev/ci-db" "${DDEV_NAME}_project_mutagen:$PROJECT_DIR/.ddev/ci-mutagen"; do
         name="${vol_spec%%:*}"
@@ -80,7 +90,6 @@ definitions:
     - step: &composer-install
         name: Install dependencies
         script:
-          # TODO read PHP version from DDEV config.yaml
           - *setenv-script
           - *ddev-copy-workspace
           - *php-step-preamble
@@ -94,7 +103,6 @@ definitions:
     - step: &coding-standards
         name: Code Standards
         script:
-          # TODO read PHP version from DDEV config.yaml
           - *setenv-script
           - *php-step-preamble
           - (test ! -z $(ls -A tests/ 2>/dev/null) || composer robo project:init ${DDEV_NAME}.ddev.site)
@@ -103,7 +111,6 @@ definitions:
     - step: &drupal-readiness
         name: Drupal Readiness
         script:
-          # TODO read PHP version from DDEV config.yaml
           - *setenv-script
           - *php-step-preamble
           - PHPSTAN="$(./vendor/mediacurrent/ci-tests/tests/drupal-check.sh ${DOCROOT} | tee /dev/stderr)"
@@ -112,7 +119,6 @@ definitions:
     - step: &composer-audit
         name: Composer Audit
         script:
-          # TODO read PHP version from DDEV config.yaml
           - *setenv-script
           - *php-step-preamble
           - echo "Auditing composer packages for security vulnerabilities"
