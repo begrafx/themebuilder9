@@ -41,7 +41,7 @@ definitions:
     - &ddev-copy-workspace |
       echo "Copy workspace"
       mkdir -p ${PROJECT_DIR}
-      rsync -avz --exclude=project ./ ${PROJECT_DIR}/
+      rsync -a --exclude=project --stats ./ ${PROJECT_DIR}/
 
     # Shared preamble for PHP steps: cd project and set PHP version (use after *setenv-script)
     - &php-step-preamble |
