@@ -20,22 +20,40 @@ definitions:
   yaml-anchors:
     - &setenv-script |
       echo "Set environment variables"
-      export SLACK_CHANNEL="cur-alerts-devops"
-      export DDEV_NAME="drupal-project"
+
+      # Project variables
+      SLACK_CHANNEL="cur-alerts-devops"
+
+      # Preset or calculated variables below
+
+      # If DDEV named is set, use that value
+      if [ -f .ddev/config.yaml ]; then
+        DDEV_NAME=$(yq '.name' .ddev/config.yaml 2>/dev/null)
+      fi
+      [ -z "$DDEV_NAME" ] || [ "$DDEV_NAME" = "null" ] && DDEV_NAME="project"
+
       # If docroot is set, use that value
       if [ -f config/config.yml ]; then
-        DOCROOT=$(yq '.project_drupal_root' config/config.yml 2>/dev/null)
+        DOCROOT=$(yq '.drupal_webroot' config/config.yml 2>/dev/null)
       fi
       [ -z "$DOCROOT" ] || [ "$DOCROOT" = "null" ] && DOCROOT="web"
-      export DOCROOT
+
       # If PHP version is set, use that value
       if [ -f .ddev/config.yaml ]; then
         PHP_VERSION=$(yq '.php_version' .ddev/config.yaml 2>/dev/null)
       fi
       [ -z "$PHP_VERSION" ] || [ "$PHP_VERSION" = "null" ] && PHP_VERSION="8.3"
-      export PHP_VERSION
-      export PROJECT_DIR=$(pwd)/project
-      export PATH=$PATH:./vendor/bin
+
+      PROJECT_DIR=$(pwd)/project
+      PATH=$PATH:./vendor/bin
+
+      # Allow variables to be used in following steps
+      echo "DDEV_NAME=$DDEV_NAME" >> $BITBUCKET_PIPELINES_VARIABLES_PATH
+      echo "DOCROOT=$DOCROOT" >> $BITBUCKET_PIPELINES_VARIABLES_PATH
+      echo "PATH=$PATH" >> $BITBUCKET_PIPELINES_VARIABLES_PATH
+      echo "PHP_VERSION=$PHP_VERSION" >> $BITBUCKET_PIPELINES_VARIABLES_PATH
+      echo "PROJECT_DIR=$PROJECT_DIR" >> $BITBUCKET_PIPELINES_VARIABLES_PATH
+      echo "SLACK_CHANNEL=$SLACK_CHANNEL" >> $BITBUCKET_PIPELINES_VARIABLES_PATH
 
     # Copy workspace so that ownership will not be root for DDEV
     - &ddev-copy-workspace |
@@ -93,17 +111,22 @@ definitions:
           - *setenv-script
           - *ddev-copy-workspace
           - *php-step-preamble
-          - composer self-update
           - composer validate --no-check-all --no-check-publish
           - composer --verbose install
           - composer normalize --dry-run
         artifacts:
           - project/**
+        output-variables:
+          - DDEV_NAME
+          - DOCROOT
+          - PATH
+          - PHP_VERSION
+          - PROJECT_DIR
+          - SLACK_CHANNEL
 
     - step: &coding-standards
         name: Code Standards
         script:
-          - *setenv-script
           - *php-step-preamble
           - (test ! -z $(ls -A tests/ 2>/dev/null) || composer robo project:init ${DDEV_NAME}.ddev.site)
           - bash ./tests/code-sniffer.sh ${DOCROOT}
@@ -111,7 +134,6 @@ definitions:
     - step: &drupal-readiness
         name: Drupal Readiness
         script:
-          - *setenv-script
           - *php-step-preamble
           - PHPSTAN="$(./vendor/mediacurrent/ci-tests/tests/drupal-check.sh ${DOCROOT} | tee /dev/stderr)"
           - grep -q '\[ERROR\]' <<< ${PHPSTAN} && exit 1
@@ -119,7 +141,6 @@ definitions:
     - step: &composer-audit
         name: Composer Audit
         script:
-          - *setenv-script
           - *php-step-preamble
           - echo "Auditing composer packages for security vulnerabilities"
           - COMPOSER_AUDIT="$(composer audit --format=json | tee /dev/stderr)"
@@ -149,7 +170,6 @@ definitions:
         caches:
           - ddev
         script:
-          - *setenv-script
           - cd $PROJECT_DIR
           # DDEV setup
           - *ddev-setup
