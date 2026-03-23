@@ -24,6 +24,12 @@ definitions:
       # Project variables
       SLACK_CHANNEL="cur-alerts-devops"
 
+      # DDEV provider ( acquia, pantheon, etc)
+      DDEV_PROVIDER=""
+
+      # Deploy host ( acquia, pantheon, etc)
+      DEPLOY_HOST=""
+
       # Preset or calculated variables below
 
       # If DDEV named is set, use that value
@@ -49,6 +55,8 @@ definitions:
 
       # Allow variables to be used in following steps
       echo "DDEV_NAME=$DDEV_NAME" >> $BITBUCKET_PIPELINES_VARIABLES_PATH
+      echo "DDEV_PROVIDER=$DDEV_PROVIDER" >> $BITBUCKET_PIPELINES_VARIABLES_PATH
+      echo "DEPLOY_HOST=$DEPLOY_HOST" >> $BITBUCKET_PIPELINES_VARIABLES_PATH
       echo "DOCROOT=$DOCROOT" >> $BITBUCKET_PIPELINES_VARIABLES_PATH
       echo "PATH=$PATH" >> $BITBUCKET_PIPELINES_VARIABLES_PATH
       echo "PHP_VERSION=$PHP_VERSION" >> $BITBUCKET_PIPELINES_VARIABLES_PATH
@@ -77,7 +85,9 @@ definitions:
 
       ddev config global --instrumentation-opt-in=false
       ddev --version
-      (test -f .ddev/config.yaml || ddev config --project-type=drupal11 --docroot=${DOCROOT} --project-name=${DDEV_NAME} --php-version=${PHP_VERSION})
+      if [ ! -f .ddev/config.yaml ]; then
+        ddev config --project-type=drupal11 --docroot=${DOCROOT} --project-name=${DDEV_NAME} --php-version=${PHP_VERSION}
+      fi
       mkdir -p "$PROJECT_DIR/.ddev/ci-cache" "$PROJECT_DIR/.ddev/ci-db" "$PROJECT_DIR/.ddev/ci-mutagen"
       for vol_spec in "ddev-global-cache:$PROJECT_DIR/.ddev/ci-cache" "${DDEV_NAME}-mariadb:$PROJECT_DIR/.ddev/ci-db" "${DDEV_NAME}_project_mutagen:$PROJECT_DIR/.ddev/ci-mutagen"; do
         name="${vol_spec%%:*}"
@@ -90,14 +100,32 @@ definitions:
         fi
       done
       # Restore db snapshot if available
-      (test -z $(ls -A .ddev/db_snapshots 2>/dev/null) || ddev snapshot restore --latest)
+      if [ -n "$(ls -A .ddev/db_snapshots 2>/dev/null)" ]; then
+        ddev snapshot restore --latest
+      fi
       # No db snapshot available just start DDEV
-      (test ! -z $(ls -A .ddev/db_snapshots 2>/dev/null) || ddev start)
+      if [ -z "$(ls -A .ddev/db_snapshots 2>/dev/null)" ]; then
+        ddev start
+      fi
+      # Ensure ci-scripts is configured
+      if [ -z "$(ls -A config/config.yml 2>/dev/null)" ]; then
+        ddev composer robo project:init ${DDEV_NAME}.ddev.site
+      fi
       # Install the site if no database exists
-      (test ! -z $(ls -A config/config.yml 2>/dev/null) || ddev composer robo project:init ${DDEV_NAME}.ddev.site)
-      ddev . ssh-add ~/.ssh/id_pipelines
-      (test ! -z $(ls -A .ddev/db_snapshots 2>/dev/null) || (ddev . ./scripts/build.sh))
-      (test ! -z $(ls -A .ddev/db_snapshots 2>/dev/null) || ddev snapshot)
+      if [ -z "$(ls -A .ddev/db_snapshots 2>/dev/null)" ]; then
+        # If DDEV_PROVIDER defined download and import database
+        if [ ! -z "$DDEV_PROVIDER" ]; then
+          ddev . ssh-add ~/.ssh/id_pipelines
+          ddev pull $DDEV_PROVIDER --skip-files
+        else
+          # If no DDEV_PROVIDER configured run a site install
+          ddev . ./scripts/build.sh
+        fi
+      fi
+      # If no database snapshots available create a snapshot
+      if [ -z "$(ls -A .ddev/db_snapshots 2>/dev/null)" ]; then
+        ddev snapshot
+      fi
       ddev describe
 
     # Check security review
@@ -124,6 +152,8 @@ definitions:
           - project/**
         output-variables:
           - DDEV_NAME
+          - DDEV_PROVIDER
+          - DEPLOY_HOST
           - DOCROOT
           - PATH
           - PHP_VERSION
