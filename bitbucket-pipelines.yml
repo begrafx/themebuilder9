@@ -70,6 +70,11 @@ definitions:
     # DDEV setup
     - &ddev-setup |
       echo "DDEV Setup"
+
+      # Ensure BITBUCKET_SSH_KEY_FILE available inside DDEV
+      mkdir -p ${PROJECT_DIR}/.ddev/homeadditions/.ssh/
+      cp /home/ddev/.ssh/id_pipelines ${PROJECT_DIR}/.ddev/homeadditions/.ssh/
+
       ddev config global --instrumentation-opt-in=false
       ddev --version
       (test -f .ddev/config.yaml || ddev config --project-type=drupal11 --docroot=${DOCROOT} --project-name=${DDEV_NAME} --php-version=${PHP_VERSION})
@@ -90,10 +95,7 @@ definitions:
       (test ! -z $(ls -A .ddev/db_snapshots 2>/dev/null) || ddev start)
       # Install the site if no database exists
       (test ! -z $(ls -A config/config.yml 2>/dev/null) || ddev composer robo project:init ${DDEV_NAME}.ddev.site)
-      ls -l $BITBUCKET_SSH_KEY_FILE
-      echo "IdentityFile $BITBUCKET_SSH_KEY_FILE" >> ~/.ssh/config
-      cat ~/.ssh/config
-      ddev auth ssh
+      ddev . ssh-add ~/.ssh/id_pipelines
       (test ! -z $(ls -A .ddev/db_snapshots 2>/dev/null) || (ddev . ./scripts/build.sh))
       (test ! -z $(ls -A .ddev/db_snapshots 2>/dev/null) || ddev snapshot)
       ddev describe
