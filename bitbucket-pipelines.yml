@@ -70,7 +70,7 @@ definitions:
     # DDEV setup
     - &ddev-setup |
       echo "DDEV Setup"
-      ddev config global --instrumentation-opt-in=false --omit-containers=ddev-ssh-agent
+      ddev config global --instrumentation-opt-in=false
       ddev --version
       (test -f .ddev/config.yaml || ddev config --project-type=drupal11 --docroot=${DOCROOT} --project-name=${DDEV_NAME} --php-version=${PHP_VERSION})
       mkdir -p "$PROJECT_DIR/.ddev/ci-cache" "$PROJECT_DIR/.ddev/ci-db" "$PROJECT_DIR/.ddev/ci-mutagen"
@@ -90,7 +90,7 @@ definitions:
       (test ! -z $(ls -A .ddev/db_snapshots 2>/dev/null) || ddev start)
       # Install the site if no database exists
       (test ! -z $(ls -A config/config.yml 2>/dev/null) || ddev composer robo project:init ${DDEV_NAME}.ddev.site)
-      ddev auth ssh
+      ddev auth ssh --ssh-key-file $BITBUCKET_SSH_KEY_FILE
       (test ! -z $(ls -A .ddev/db_snapshots 2>/dev/null) || (ddev . ./scripts/build.sh))
       (test ! -z $(ls -A .ddev/db_snapshots 2>/dev/null) || ddev snapshot)
       ddev describe
