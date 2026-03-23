@@ -90,7 +90,9 @@ definitions:
       (test ! -z $(ls -A .ddev/db_snapshots 2>/dev/null) || ddev start)
       # Install the site if no database exists
       (test ! -z $(ls -A config/config.yml 2>/dev/null) || ddev composer robo project:init ${DDEV_NAME}.ddev.site)
-      ddev auth ssh --ssh-key-file $BITBUCKET_SSH_KEY_FILE
+      ls -l /opt/atlassian/pipelines/agent/ssh/id_rsa
+      cat ~/.ssh/config
+      # ddev auth ssh --ssh-key-file $BITBUCKET_SSH_KEY_FILE
       (test ! -z $(ls -A .ddev/db_snapshots 2>/dev/null) || (ddev . ./scripts/build.sh))
       (test ! -z $(ls -A .ddev/db_snapshots 2>/dev/null) || ddev snapshot)
       ddev describe
