@@ -143,8 +143,13 @@ definitions:
         ddev composer require 'drupal/security_review'
       fi
       ddev drush en security_review
-      SECREV="$(ddev drush secrev --skip=admin_user,blocked_admin_account,error_reporting,executable_php,failed_logins,file_perms,input_formats,last_cron_run,private_files,views_access,trusted_hosts,fields,username_same_as_password | tee /dev/stderr)"
-      grep -q 'failed' <<< ${SECREV} && exit 1
+      SECURITYREVIEW="$(ddev drush secrev --skip=admin_user,blocked_admin_account,error_reporting,executable_php,failed_logins,file_perms,input_formats,last_cron_run,private_files,views_access,trusted_hosts,fields,username_same_as_password | tee /dev/stderr)"
+      if grep -q 'failed' <<< ${SECURITYREVIEW} ; then
+        bash ./vendor/mediacurrent/ci-scripts/scripts/pipeline/slack.sh \
+          --message ":warning: *Security Review*" \
+          --code "${SECURITYREVIEW}"
+        exit 1
+      fi
 
     - &deploy |
       echo "This script runs only on commit to the $BITBUCKET_BRANCH branch."
@@ -176,7 +181,15 @@ definitions:
           - *php-step-preamble
           - composer normalize --dry-run
           - (test ! -z $(ls -A tests/ 2>/dev/null) || composer robo project:init ${DDEV_NAME}.ddev.site)
-          - bash ./tests/code-sniffer.sh ${DOCROOT}
+          # Drupal coding standards test on custom development
+          - echo "Drupal Coding Standards"
+          - PHPCS=$(./tests/code-sniffer.sh ${DOCROOT} | tee /dev/stderr)
+          - PHPCS_SUMMARY="$(grep 'ERROR' <<< "${PHPCS}" || true)"
+          - |-
+            if [[ "${PHPCS_SUMMARY}" ]]; then
+              slackcli -h ${SLACK_CHANNEL} -e ":lock:" -m "https://bitbucket.org/mediacurrent/${BITBUCKET_REPO_SLUG}/addon/pipelines/home#!/results/$BITBUCKET_BUILD_NUMBER - ${BITBUCKET_BRANCH} - code sniffer \`\`\`Please correct PHPCS errors\`\`\`"
+              exit 1
+            fi
 
     - step: &drupal-readiness
         name: Drupal Readiness
