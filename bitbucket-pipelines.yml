@@ -87,9 +87,11 @@ definitions:
       ddev config --web-environment-add="ACQUIA_API_KEY=$ACQUIA_API_KEY"
       ddev config --web-environment-add="ACQUIA_API_SECRET=$ACQUIA_API_SECRET"
 
-      # Ensure BITBUCKET_SSH_KEY_FILE available inside DDEV
+      # Ensure BITBUCKET_SSH_KEY_FILE available inside DDEV (only if key exists in CI image)
       mkdir -p ${PROJECT_DIR}/.ddev/homeadditions/.ssh/
-      cp /home/ddev/.ssh/id_pipelines ${PROJECT_DIR}/.ddev/homeadditions/.ssh/
+      if [ -f /home/ddev/.ssh/id_pipelines ]; then
+        cp /home/ddev/.ssh/id_pipelines ${PROJECT_DIR}/.ddev/homeadditions/.ssh/
+      fi
 
       mkdir -p "$PROJECT_DIR/.ddev/ci-cache" "$PROJECT_DIR/.ddev/ci-db" "$PROJECT_DIR/.ddev/ci-mutagen"
       for vol_spec in "ddev-global-cache:$PROJECT_DIR/.ddev/ci-cache" "${DDEV_NAME}-mariadb:$PROJECT_DIR/.ddev/ci-db" "${DDEV_NAME}_project_mutagen:$PROJECT_DIR/.ddev/ci-mutagen"; do
@@ -123,7 +125,9 @@ definitions:
       if [ -z "$(ls -A .ddev/db_snapshots 2>/dev/null)" ]; then
         # If DDEV_PROVIDER defined download and import database
         if [ ! -z "$DDEV_PROVIDER" ]; then
-          ddev . ssh-add ~/.ssh/id_pipelines
+          if [ -f .ddev/homeadditions/.ssh/id_pipelines ]; then
+            ddev . ssh-add ~/.ssh/id_pipelines
+          fi
           ddev pull $DDEV_PROVIDER --skip-files -y
         else
           # If no DDEV_PROVIDER configured run a site install
