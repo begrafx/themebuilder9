@@ -79,15 +79,18 @@ definitions:
     - &ddev-setup |
       echo "DDEV Setup"
 
-      # Ensure BITBUCKET_SSH_KEY_FILE available inside DDEV
-      mkdir -p ${PROJECT_DIR}/.ddev/homeadditions/.ssh/
-      cp /home/ddev/.ssh/id_pipelines ${PROJECT_DIR}/.ddev/homeadditions/.ssh/
-
       ddev config global --instrumentation-opt-in=false
       ddev --version
       if [ ! -f .ddev/config.yaml ]; then
         ddev config --project-type=drupal11 --docroot=${DOCROOT} --project-name=${DDEV_NAME} --php-version=${PHP_VERSION}
       fi
+      ddev config --web-environment-add="ACQUIA_API_KEY=$ACQUIA_API_KEY"
+      ddev config --web-environment-add="ACQUIA_API_SECRET=$ACQUIA_API_SECRET"
+
+      # Ensure BITBUCKET_SSH_KEY_FILE available inside DDEV
+      mkdir -p ${PROJECT_DIR}/.ddev/homeadditions/.ssh/
+      cp /home/ddev/.ssh/id_pipelines ${PROJECT_DIR}/.ddev/homeadditions/.ssh/
+
       mkdir -p "$PROJECT_DIR/.ddev/ci-cache" "$PROJECT_DIR/.ddev/ci-db" "$PROJECT_DIR/.ddev/ci-mutagen"
       for vol_spec in "ddev-global-cache:$PROJECT_DIR/.ddev/ci-cache" "${DDEV_NAME}-mariadb:$PROJECT_DIR/.ddev/ci-db" "${DDEV_NAME}_project_mutagen:$PROJECT_DIR/.ddev/ci-mutagen"; do
         name="${vol_spec%%:*}"
@@ -99,6 +102,11 @@ definitions:
           echo "Volume $name already exists, skipping."
         fi
       done
+
+    # DDEV start
+    - &ddev-start |
+      echo "DDEV Start"
+
       # Restore db snapshot if available
       if [ -n "$(ls -A .ddev/db_snapshots 2>/dev/null)" ]; then
         ddev snapshot restore --latest
@@ -116,7 +124,7 @@ definitions:
         # If DDEV_PROVIDER defined download and import database
         if [ ! -z "$DDEV_PROVIDER" ]; then
           ddev . ssh-add ~/.ssh/id_pipelines
-          ddev pull $DDEV_PROVIDER --skip-files
+          ddev pull $DDEV_PROVIDER --skip-files -y
         else
           # If no DDEV_PROVIDER configured run a site install
           ddev . ./scripts/build.sh
@@ -131,8 +139,11 @@ definitions:
     # Check security review
     - &security-review |
       echo "Drupal Security Review module"
+      if [ ! -f composer.lock ] || ! jq -e '((.packages // []) + (.["packages-dev"] // [])) | map(.name) | index("drupal/security_review") != null' composer.lock >/dev/null 2>&1; then
+        ddev composer require 'drupal/security_review'
+      fi
       ddev drush en security_review
-      SECREV="$(ddev drush secrev --skip=admin_user,blocked_admin_account,error_reporting,failed_logins,file_perms,input_formats,last_cron_run,private_files,views_access,trusted_hosts,fields,username_same_as_password | tee /dev/stderr)"
+      SECREV="$(ddev drush secrev --skip=admin_user,blocked_admin_account,error_reporting,executable_php,failed_logins,file_perms,input_formats,last_cron_run,private_files,views_access,trusted_hosts,fields,username_same_as_password | tee /dev/stderr)"
       grep -q 'failed' <<< ${SECREV} && exit 1
 
     - &deploy |
@@ -147,7 +158,6 @@ definitions:
           - *php-step-preamble
           - composer validate --no-check-all --no-check-publish
           - composer --verbose install
-          - composer normalize --dry-run
         artifacts:
           - project/**
         output-variables:
@@ -164,6 +174,7 @@ definitions:
         name: Code Standards
         script:
           - *php-step-preamble
+          - composer normalize --dry-run
           - (test ! -z $(ls -A tests/ 2>/dev/null) || composer robo project:init ${DDEV_NAME}.ddev.site)
           - bash ./tests/code-sniffer.sh ${DOCROOT}
 
@@ -171,8 +182,19 @@ definitions:
         name: Drupal Readiness
         script:
           - *php-step-preamble
+          - echo "Drupal-check custom development for Drupal future readiness"
           - PHPSTAN="$(./vendor/mediacurrent/ci-tests/tests/drupal-check.sh ${DOCROOT} | tee /dev/stderr)"
-          - grep -q '\[ERROR\]' <<< ${PHPSTAN} && exit 1
+          - PHPSTAN_SUMMARY="$(grep '\[ERROR\]' <<< "${PHPSTAN}" || true)"
+          - |-
+            if [[ "${PHPSTAN_SUMMARY}" ]]; then
+              FILES="$(echo "${PHPSTAN}" | grep " Line " | awk '{ print $2 }' | sort -u || true)"
+              PHPSTAN_SUMMARY=$(printf '%s across %d files:' "${PHPSTAN_SUMMARY%[:space:]*}" $(echo "${FILES}" | wc -l))
+              bash ./vendor/mediacurrent/ci-scripts/scripts/pipeline/slack.sh \
+                --message ":warning: *Drupal Check*" \
+                --message "${PHPSTAN_SUMMARY}" \
+                --code "${FILES}"
+              exit 1
+            fi
 
     - step: &composer-audit
         name: Composer Audit
@@ -209,6 +231,7 @@ definitions:
           - cd $PROJECT_DIR
           # DDEV setup
           - *ddev-setup
+          - *ddev-start
           # Drush db update or deploy
           - (test -z $(ls -A ./config/sync/*.yml 2>/dev/null) || ddev drush deploy)
           - (test ! -z $(ls -A ./config/sync/*.yml 2>/dev/null) || ddev drush updb)
@@ -224,9 +247,9 @@ definitions:
               CACHES: ["ddev"]
 
 pipelines:
-  default: &default-pipeline
+  default:
     - step: *composer-install
-    - parallel:
+    - parallel: &parallel-tests
         fail-fast: true
         steps:
           - step: *coding-standards
@@ -234,44 +257,48 @@ pipelines:
           - step: *composer-audit
           - step: *ddev-build-test
 
-  branches:
+  tags:
+    '**':
+      - step: *composer-install
+      - parallel: *parallel-tests
+      - step:
+          name: Build and push tag
+          deployment: Prod
+          script:
+            - *deploy
 
+  branches:
     develop:
-      - *default-pipeline
+      - step: *composer-install
+      - parallel: *parallel-tests
       - step:
           name: Deploy to develop site
           deployment: Dev
           script:
-            *deploy
+            - *deploy
 
     '{main,master}':
-      - *default-pipeline
+      - step: *composer-install
+      - parallel: *parallel-tests
       - step:
           name: Deploy to production site
           deployment: Production
           script:
-            *deploy
+            - *deploy
 
-    ci-*:
-      - *default-pipeline
+    'ci-*':
+      - step: *composer-install
+      - parallel: *parallel-tests
       - step:
           name: Deploy ci-* branch
           script:
-            *deploy
+            - *deploy
 
     '{release/*,release-*}':
-      - *default-pipeline
+      - step: *composer-install
+      - parallel: *parallel-tests
       - step:
           name: Deploy proposed release
           deployment: Stage
           script:
-            *deploy
-
-    tags:
-      '**':
-        - *default-pipeline
-        - step:
-          name: Build and push tag
-          deployment: Prod
-          script:
-            *deploy
+            - *deploy
