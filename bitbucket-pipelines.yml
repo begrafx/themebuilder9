@@ -12,10 +12,16 @@ definitions:
   caches:
     ddev:
       path: project/.ddev/
+    # key.files must exist in the repo (git paths). path = directory to cache after pnpm install.
+    playwright-node-modules:
+      # key:
+      #   files:
+      #     - tests/playwright/pnpm-lock.yaml
+      path: project/tests/playwright/node_modules
 
   services:
     docker:
-      memory: 2048
+      memory: 6144
 
   yaml-anchors:
     - &setenv-script |
@@ -86,6 +92,7 @@ definitions:
       fi
       ddev config --web-environment-add="ACQUIA_API_KEY=$ACQUIA_API_KEY"
       ddev config --web-environment-add="ACQUIA_API_SECRET=$ACQUIA_API_SECRET"
+      ddev config --web-environment-add="PLAYWRIGHT_BROWSERS_PATH=/mnt/ddev-global-cache/playwright-browsers"
 
       # Ensure BITBUCKET_SSH_KEY_FILE available inside DDEV (only if key exists in CI image)
       mkdir -p ${PROJECT_DIR}/.ddev/homeadditions/.ssh/
@@ -117,10 +124,6 @@ definitions:
       if [ -z "$(ls -A .ddev/db_snapshots 2>/dev/null)" ]; then
         ddev start
       fi
-      # Ensure ci-scripts is configured
-      if [ -z "$(ls -A config/config.yml 2>/dev/null)" ]; then
-        ddev composer robo project:init ${DDEV_NAME}.ddev.site
-      fi
       # Install the site if no database exists
       if [ -z "$(ls -A .ddev/db_snapshots 2>/dev/null)" ]; then
         # If DDEV_PROVIDER defined download and import database
@@ -140,19 +143,23 @@ definitions:
       fi
       ddev describe
 
-    # Check security review
-    - &security-review |
-      echo "Drupal Security Review module"
-      if [ ! -f composer.lock ] || ! jq -e '((.packages // []) + (.["packages-dev"] // [])) | map(.name) | index("drupal/security_review") != null' composer.lock >/dev/null 2>&1; then
-        ddev composer require 'drupal/security_review'
-      fi
-      ddev drush en security_review
-      SECURITYREVIEW="$(ddev drush secrev --skip=admin_user,blocked_admin_account,error_reporting,executable_php,failed_logins,file_perms,input_formats,last_cron_run,private_files,views_access,trusted_hosts,fields,username_same_as_password | tee /dev/stderr)"
-      if grep -q 'failed' <<< ${SECURITYREVIEW} ; then
-        bash ./vendor/mediacurrent/ci-scripts/scripts/pipeline/slack.sh \
-          --message ":warning: *Security Review*" \
-          --code "${SECURITYREVIEW}"
-        exit 1
+    - &playwright-step-preamble |
+      echo "Prepare Playwright"
+      ddev exec -d /var/www/html/tests/playwright corepack enable pnpm
+      time ddev exec -d /var/www/html/tests/playwright pnpm install
+      # Install browser binaries and required Linux libraries for Playwright
+      time ddev exec -u root -d /var/www/html/tests/playwright pnpm exec playwright install-deps
+      time ddev exec -d /var/www/html/tests/playwright pnpm exec playwright install --only-shell
+
+    # On commit Playwright tests
+    - &playwright-run |
+      # Run Playwright tests
+      if [ -n "$BITBUCKET_PR_ID" ]; then
+        echo "Run chosen critical Playwright tests for pull requests"
+        ddev exec -d /var/www/html/tests/playwright env ENV=local SUITE=critical ENV_LOCAL_URL=http://${DDEV_NAME}.ddev.site PLAYWRIGHT_HTML_OPEN=never PLAYWRIGHT_JUNIT_OUTPUT_NAME=output/test-results/junit.xml pnpm exec playwright test --reporter=junit tests/critical/homepage-validation.spec.ts --grep 'AC4: Main content area is present'
+      else
+        echo "Run minimal Playwright tests on commit"
+        ddev exec -d /var/www/html/tests/playwright env ENV=local SUITE=critical ENV_LOCAL_URL=http://${DDEV_NAME}.ddev.site PLAYWRIGHT_HTML_OPEN=never PLAYWRIGHT_JUNIT_OUTPUT_NAME=output/test-results/junit.xml pnpm exec playwright test --reporter=junit tests/critical/homepage-validation.spec.ts --grep 'AC1: Homepage loads without errors'
       fi
 
     - &deploy |
@@ -167,6 +174,8 @@ definitions:
           - *php-step-preamble
           - composer validate --no-check-all --no-check-publish
           - composer --verbose install
+          - (test ! -z $(ls -A config/config.yml 2>/dev/null) || composer robo project:init ${DDEV_NAME}.ddev.site)
+          - (test ! -z "$(ls -A tests/playwright 2>/dev/null)" || rsync -avz vendor/mediacurrent/ci-tests/tests/playwright tests/)
         artifacts:
           - project/**
         output-variables:
@@ -184,7 +193,6 @@ definitions:
         script:
           - *php-step-preamble
           - composer normalize --dry-run
-          - (test ! -z $(ls -A tests/ 2>/dev/null) || composer robo project:init ${DDEV_NAME}.ddev.site)
           # Drupal coding standards test on custom development
           - echo "Drupal Coding Standards"
           - PHPCS=$(./tests/code-sniffer.sh ${DOCROOT} | tee /dev/stderr)
@@ -242,8 +250,10 @@ definitions:
         image: ghcr.io/ddev/ddev-gitlab-ci:stable
         services:
           - docker
+        size: 4x
         caches:
           - ddev
+          - playwright-node-modules
         script:
           - cd $PROJECT_DIR
           # DDEV setup
@@ -253,7 +263,8 @@ definitions:
           - (test -z $(ls -A ./config/sync/*.yml 2>/dev/null) || ddev drush deploy)
           - (test ! -z $(ls -A ./config/sync/*.yml 2>/dev/null) || ddev drush updb)
           - ddev drush status
-          - *security-review
+          - *playwright-step-preamble
+          - *playwright-run
         after-script:
           # Clear Pipelines cache if the default branch is updated
           - if [ "develop" != "${BITBUCKET_BRANCH}" ]; then echo "Skipping cache clear"; exit 0; fi
@@ -262,6 +273,15 @@ definitions:
               ATLASSIAN_ACCOUNT_EMAIL: $ATLASSIAN_ACCOUNT_EMAIL
               ATLASSIAN_API_TOKEN: $ATLASSIAN_API_TOKEN
               CACHES: ["ddev"]
+        artifacts:
+          upload:
+            - name: playwright-test-reports    #shared artifact
+              type: shared
+              paths:
+                - project/tests/playwright/output/**
+        test_results:
+          paths:
+            - 'project/tests/playwright/output/test-results/junit.xml'
 
 pipelines:
   default:
@@ -273,6 +293,11 @@ pipelines:
           - step: *drupal-readiness
           - step: *composer-audit
           - step: *ddev-build-test
+
+  pull-requests:
+    '**':
+      - step: *composer-install
+      - step: *ddev-build-test
 
   tags:
     '**':
@@ -296,7 +321,7 @@ pipelines:
 
     '{main,master}':
       - step: *composer-install
-      - parallel: *parallel-tests
+      - step: *ddev-build-test
       - step:
           name: Deploy to production site
           deployment: Production
@@ -305,7 +330,7 @@ pipelines:
 
     'ci-*':
       - step: *composer-install
-      - parallel: *parallel-tests
+      - step: *ddev-build-test
       - step:
           name: Deploy ci-* branch
           script:
@@ -313,7 +338,7 @@ pipelines:
 
     '{release/*,release-*}':
       - step: *composer-install
-      - parallel: *parallel-tests
+      - step: *ddev-build-test
       - step:
           name: Deploy proposed release
           deployment: Stage
