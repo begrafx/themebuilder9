@@ -21,7 +21,7 @@ definitions:
 
   services:
     docker:
-      memory: 6144
+      memory: 7168
 
   yaml-anchors:
     - &setenv-script |
@@ -162,6 +162,49 @@ definitions:
         ddev exec -d /var/www/html/tests/playwright env ENV=local SUITE=critical ENV_LOCAL_URL=http://${DDEV_NAME}.ddev.site PLAYWRIGHT_HTML_OPEN=never PLAYWRIGHT_JUNIT_OUTPUT_NAME=output/test-results/junit.xml pnpm exec playwright test --reporter=junit tests/critical/homepage-validation.spec.ts --grep 'AC1: Homepage loads without errors'
       fi
 
+    # Shared DDEV build/test step fields (merged into ddev-build-test and ddev-build-test-with-playwright)
+    - &ddev-build-test-common
+      name: Build and test (DDEV)
+      image: ghcr.io/ddev/ddev-gitlab-ci:stable
+      services:
+        - docker
+      size: 4x
+      caches:
+        - ddev
+        - playwright-node-modules
+      after-script:
+        # Clear Pipelines cache if the default branch is updated
+        - if [ "develop" != "${BITBUCKET_BRANCH}" ]; then echo "Skipping cache clear"; exit 0; fi
+        - pipe: atlassian/bitbucket-clear-cache:3.6.3
+          variables:
+            ATLASSIAN_ACCOUNT_EMAIL: $ATLASSIAN_ACCOUNT_EMAIL
+            ATLASSIAN_API_TOKEN: $ATLASSIAN_API_TOKEN
+            CACHES: ["ddev"]
+
+    # Base script for ddev-build-test
+    - &ddev-build-test-script
+      - cd $PROJECT_DIR
+      # DDEV setup
+      - *ddev-setup
+      - *ddev-start
+      # Drush db update or deploy
+      - (test -z $(ls -A ./config/sync/*.yml 2>/dev/null) || ddev drush deploy)
+      - (test ! -z $(ls -A ./config/sync/*.yml 2>/dev/null) || ddev drush updb)
+      - ddev drush status
+
+    # Same as *ddev-build-test-script, then Playwright (used by ddev-build-test-with-playwright)
+    - &ddev-build-test-with-playwright-script
+      - cd $PROJECT_DIR
+      # DDEV setup
+      - *ddev-setup
+      - *ddev-start
+      # Drush db update or deploy
+      - (test -z $(ls -A ./config/sync/*.yml 2>/dev/null) || ddev drush deploy)
+      - (test ! -z $(ls -A ./config/sync/*.yml 2>/dev/null) || ddev drush updb)
+      - ddev drush status
+      - *playwright-step-preamble
+      - *playwright-run
+
     - &deploy |
       echo "This script runs only on commit to the $BITBUCKET_BRANCH branch."
 
@@ -246,42 +289,23 @@ definitions:
 
     # DDEV-based build and test (ghcr.io/ddev/ddev-gitlab-ci:stable runs as ddev user)
     - step: &ddev-build-test
-        name: Build and test (DDEV)
-        image: ghcr.io/ddev/ddev-gitlab-ci:stable
-        services:
-          - docker
-        size: 4x
-        caches:
-          - ddev
-          - playwright-node-modules
-        script:
-          - cd $PROJECT_DIR
-          # DDEV setup
-          - *ddev-setup
-          - *ddev-start
-          # Drush db update or deploy
-          - (test -z $(ls -A ./config/sync/*.yml 2>/dev/null) || ddev drush deploy)
-          - (test ! -z $(ls -A ./config/sync/*.yml 2>/dev/null) || ddev drush updb)
-          - ddev drush status
-          - *playwright-step-preamble
-          - *playwright-run
-        after-script:
-          # Clear Pipelines cache if the default branch is updated
-          - if [ "develop" != "${BITBUCKET_BRANCH}" ]; then echo "Skipping cache clear"; exit 0; fi
-          - pipe: atlassian/bitbucket-clear-cache:3.6.3
-            variables:
-              ATLASSIAN_ACCOUNT_EMAIL: $ATLASSIAN_ACCOUNT_EMAIL
-              ATLASSIAN_API_TOKEN: $ATLASSIAN_API_TOKEN
-              CACHES: ["ddev"]
+        <<: *ddev-build-test-common
+        script: *ddev-build-test-script
+
+    # Extends *ddev-build-test with Playwright script and reports
+    - step: &ddev-build-test-with-playwright
+        <<: *ddev-build-test
+        name: Build and run Plawright (DDEV)
         artifacts:
           upload:
-            - name: playwright-test-reports    #shared artifact
+            - name: playwright-test-reports # shared artifact
               type: shared
               paths:
                 - project/tests/playwright/output/**
         test_results:
           paths:
             - 'project/tests/playwright/output/test-results/junit.xml'
+        script: *ddev-build-test-with-playwright-script
 
 pipelines:
   default:
@@ -297,7 +321,7 @@ pipelines:
   pull-requests:
     '**':
       - step: *composer-install
-      - step: *ddev-build-test
+      - step: *ddev-build-test-with-playwright
 
   tags:
     '**':
