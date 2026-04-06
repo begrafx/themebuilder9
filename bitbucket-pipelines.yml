@@ -37,130 +37,19 @@ definitions:
       DEPLOY_HOST=""
 
       # Preset or calculated variables below
+      source ./scripts/pipeline/set-environment.sh
 
-      # If DDEV named is set, use that value
-      if [ -f .ddev/config.yaml ]; then
-        DDEV_NAME=$(yq '.name' .ddev/config.yaml 2>/dev/null)
-      fi
-      [ -z "$DDEV_NAME" ] || [ "$DDEV_NAME" = "null" ] && DDEV_NAME="project"
-
-      # If docroot is set, use that value
-      if [ -f config/config.yml ]; then
-        DOCROOT=$(yq '.drupal_webroot' config/config.yml 2>/dev/null)
-      fi
-      [ -z "$DOCROOT" ] || [ "$DOCROOT" = "null" ] && DOCROOT="web"
-
-      # If PHP version is set, use that value
-      if [ -f .ddev/config.yaml ]; then
-        PHP_VERSION=$(yq '.php_version' .ddev/config.yaml 2>/dev/null)
-      fi
-      [ -z "$PHP_VERSION" ] || [ "$PHP_VERSION" = "null" ] && PHP_VERSION="8.3"
-
-      PROJECT_DIR=$(pwd)/project
-      PATH=$PATH:./vendor/bin
-
-      # Allow variables to be used in following steps
-      echo "DDEV_NAME=$DDEV_NAME" >> $BITBUCKET_PIPELINES_VARIABLES_PATH
-      echo "DDEV_PROVIDER=$DDEV_PROVIDER" >> $BITBUCKET_PIPELINES_VARIABLES_PATH
-      echo "DEPLOY_HOST=$DEPLOY_HOST" >> $BITBUCKET_PIPELINES_VARIABLES_PATH
-      echo "DOCROOT=$DOCROOT" >> $BITBUCKET_PIPELINES_VARIABLES_PATH
-      echo "PATH=$PATH" >> $BITBUCKET_PIPELINES_VARIABLES_PATH
-      echo "PHP_VERSION=$PHP_VERSION" >> $BITBUCKET_PIPELINES_VARIABLES_PATH
-      echo "PROJECT_DIR=$PROJECT_DIR" >> $BITBUCKET_PIPELINES_VARIABLES_PATH
-      echo "SLACK_CHANNEL=$SLACK_CHANNEL" >> $BITBUCKET_PIPELINES_VARIABLES_PATH
+    # Download ci-scripts if needed
+    - &get-ci-scripts |
+      time sh ./scripts/pipeline/get-ci-scripts.sh
 
     # Copy workspace so that ownership will not be root for DDEV
     - &ddev-copy-workspace |
-      echo "Copy workspace"
-      mkdir -p ${PROJECT_DIR}
-      rsync -a --exclude=project --stats ./ ${PROJECT_DIR}/
+      sh ./scripts/pipeline/ddev-copy-workspace.sh
 
     # Shared preamble for PHP steps: cd project and set PHP version (use after *setenv-script)
     - &php-step-preamble |
-      echo "Set php version"
-      cd $PROJECT_DIR
-      update-alternatives --set php /usr/bin/php${PHP_VERSION}
-
-    # DDEV setup
-    - &ddev-setup |
-      echo "DDEV Setup"
-
-      ddev config global --instrumentation-opt-in=false
-      ddev --version
-      if [ ! -f .ddev/config.yaml ]; then
-        ddev config --project-type=drupal11 --docroot=${DOCROOT} --project-name=${DDEV_NAME} --php-version=${PHP_VERSION}
-      fi
-      ddev config --web-environment-add="ACQUIA_API_KEY=$ACQUIA_API_KEY"
-      ddev config --web-environment-add="ACQUIA_API_SECRET=$ACQUIA_API_SECRET"
-      ddev config --web-environment-add="PLAYWRIGHT_BROWSERS_PATH=/mnt/ddev-global-cache/playwright-browsers"
-
-      # Ensure BITBUCKET_SSH_KEY_FILE available inside DDEV (only if key exists in CI image)
-      mkdir -p ${PROJECT_DIR}/.ddev/homeadditions/.ssh/
-      if [ -f /home/ddev/.ssh/id_pipelines ]; then
-        cp /home/ddev/.ssh/id_pipelines ${PROJECT_DIR}/.ddev/homeadditions/.ssh/
-      fi
-
-      mkdir -p "$PROJECT_DIR/.ddev/ci-cache" "$PROJECT_DIR/.ddev/ci-db" "$PROJECT_DIR/.ddev/ci-mutagen"
-      for vol_spec in "ddev-global-cache:$PROJECT_DIR/.ddev/ci-cache" "${DDEV_NAME}-mariadb:$PROJECT_DIR/.ddev/ci-db" "${DDEV_NAME}_project_mutagen:$PROJECT_DIR/.ddev/ci-mutagen"; do
-        name="${vol_spec%%:*}"
-        device="${vol_spec#*:}"
-        if ! docker volume inspect "$name" >/dev/null 2>&1; then
-          echo "Creating volume $name..."
-          docker volume create --driver local --opt type=none --opt device="$device" --opt o=bind "$name"
-        else
-          echo "Volume $name already exists, skipping."
-        fi
-      done
-
-    # DDEV start
-    - &ddev-start |
-      echo "DDEV Start"
-
-      # Restore db snapshot if available
-      if [ -n "$(ls -A .ddev/db_snapshots 2>/dev/null)" ]; then
-        ddev snapshot restore --latest
-      fi
-      # No db snapshot available just start DDEV
-      if [ -z "$(ls -A .ddev/db_snapshots 2>/dev/null)" ]; then
-        ddev start
-      fi
-      # Install the site if no database exists
-      if [ -z "$(ls -A .ddev/db_snapshots 2>/dev/null)" ]; then
-        # If DDEV_PROVIDER defined download and import database
-        if [ ! -z "$DDEV_PROVIDER" ]; then
-          if [ -f .ddev/homeadditions/.ssh/id_pipelines ]; then
-            ddev . ssh-add ~/.ssh/id_pipelines
-          fi
-          ddev pull $DDEV_PROVIDER --skip-files -y
-        else
-          # If no DDEV_PROVIDER configured run a site install
-          ddev . ./scripts/build.sh
-        fi
-      fi
-      # If no database snapshots available create a snapshot
-      if [ -z "$(ls -A .ddev/db_snapshots 2>/dev/null)" ]; then
-        ddev snapshot
-      fi
-      ddev describe
-
-    - &playwright-step-preamble |
-      echo "Prepare Playwright"
-      ddev exec -d /var/www/html/tests/playwright corepack enable pnpm
-      time ddev exec -d /var/www/html/tests/playwright pnpm install
-      # Install browser binaries and required Linux libraries for Playwright
-      time ddev exec -u root -d /var/www/html/tests/playwright pnpm exec playwright install-deps
-      time ddev exec -d /var/www/html/tests/playwright pnpm exec playwright install --only-shell
-
-    # On commit Playwright tests
-    - &playwright-run |
-      # Run Playwright tests
-      if [ -n "$BITBUCKET_PR_ID" ]; then
-        echo "Run chosen critical Playwright tests for pull requests"
-        ddev exec -d /var/www/html/tests/playwright env ENV=local SUITE=critical ENV_LOCAL_URL=http://${DDEV_NAME}.ddev.site PLAYWRIGHT_HTML_OPEN=never pnpm exec playwright test tests/critical/homepage-validation.spec.ts --grep 'AC4: Main content area is present'
-      else
-        echo "Run minimal Playwright tests on commit"
-        ddev exec -d /var/www/html/tests/playwright env ENV=local SUITE=critical ENV_LOCAL_URL=http://${DDEV_NAME}.ddev.site PLAYWRIGHT_HTML_OPEN=never pnpm exec playwright test tests/critical/homepage-validation.spec.ts --grep 'AC1: Homepage loads without errors'
-      fi
+      sh ./scripts/pipeline/set-php-version.sh
 
     # Shared DDEV build/test step fields (merged into ddev-build-test and ddev-build-test-with-playwright)
     - &ddev-build-test-common
@@ -182,28 +71,12 @@ definitions:
             CACHES: ["ddev"]
 
     # Base script for ddev-build-test
-    - &ddev-build-test-script
-      - cd $PROJECT_DIR
-      # DDEV setup
-      - *ddev-setup
-      - *ddev-start
-      # Drush db update or deploy
-      - (test -z $(ls -A ./config/sync/*.yml 2>/dev/null) || ddev drush deploy)
-      - (test ! -z $(ls -A ./config/sync/*.yml 2>/dev/null) || ddev drush updb)
-      - ddev drush status
+    - &ddev-build-test-script |
+      sh ./scripts/pipeline/ddev-build-test-script.sh
 
     # Same as *ddev-build-test-script, then Playwright (used by ddev-build-test-with-playwright)
-    - &ddev-build-test-with-playwright-script
-      - cd $PROJECT_DIR
-      # DDEV setup
-      - *ddev-setup
-      - *ddev-start
-      # Drush db update or deploy
-      - (test -z $(ls -A ./config/sync/*.yml 2>/dev/null) || ddev drush deploy)
-      - (test ! -z $(ls -A ./config/sync/*.yml 2>/dev/null) || ddev drush updb)
-      - ddev drush status
-      - *playwright-step-preamble
-      - *playwright-run
+    - &ddev-build-test-with-playwright-script |
+      sh ./scripts/pipeline/ddev-build-test-with-playwright-script.sh
 
     - &deploy |
       echo "This script runs only on commit to the $BITBUCKET_BRANCH branch."
@@ -212,13 +85,11 @@ definitions:
     - step: &composer-install
         name: Install dependencies
         script:
+          - *get-ci-scripts
           - *setenv-script
           - *ddev-copy-workspace
           - *php-step-preamble
-          - composer validate --no-check-all --no-check-publish
-          - composer --verbose install
-          - (test ! -z $(ls -A config/config.yml 2>/dev/null) || composer robo project:init ${DDEV_NAME}.ddev.site)
-          - (test ! -z "$(ls -A tests/playwright 2>/dev/null)" || rsync -avz vendor/mediacurrent/ci-tests/tests/playwright tests/)
+          - sh ./scripts/pipeline/composer-install.sh
         artifacts:
           - project/**
         output-variables:
@@ -235,67 +106,33 @@ definitions:
         name: Code Standards
         script:
           - *php-step-preamble
-          - composer normalize --dry-run
-          # Drupal coding standards test on custom development
-          - echo "Drupal Coding Standards"
-          - PHPCS=$(./tests/code-sniffer.sh ${DOCROOT} | tee /dev/stderr)
-          - PHPCS_SUMMARY="$(grep 'ERROR' <<< "${PHPCS}" || true)"
-          - |-
-            if [[ "${PHPCS_SUMMARY}" ]]; then
-              slackcli -h ${SLACK_CHANNEL} -e ":lock:" -m "https://bitbucket.org/mediacurrent/${BITBUCKET_REPO_SLUG}/addon/pipelines/home#!/results/$BITBUCKET_BUILD_NUMBER - ${BITBUCKET_BRANCH} - code sniffer \`\`\`Please correct PHPCS errors\`\`\`"
-              exit 1
-            fi
+          - sh ./scripts/pipeline/composer-normalize.sh
+          - sh ./scripts/pipeline/coding-standards.sh
 
     - step: &drupal-readiness
         name: Drupal Readiness
         script:
           - *php-step-preamble
-          - echo "Drupal-check custom development for Drupal future readiness"
-          - PHPSTAN="$(./vendor/mediacurrent/ci-tests/tests/drupal-check.sh ${DOCROOT} | tee /dev/stderr)"
-          - PHPSTAN_SUMMARY="$(grep '\[ERROR\]' <<< "${PHPSTAN}" || true)"
-          - |-
-            if [[ "${PHPSTAN_SUMMARY}" ]]; then
-              FILES="$(echo "${PHPSTAN}" | grep " Line " | awk '{ print $2 }' | sort -u || true)"
-              PHPSTAN_SUMMARY=$(printf '%s across %d files:' "${PHPSTAN_SUMMARY%[:space:]*}" $(echo "${FILES}" | wc -l))
-              bash ./vendor/mediacurrent/ci-scripts/scripts/pipeline/slack.sh \
-                --message ":warning: *Drupal Check*" \
-                --message "${PHPSTAN_SUMMARY}" \
-                --code "${FILES}"
-              exit 1
-            fi
+          - sh ./scripts/pipeline/drupal-readiness.sh
 
     - step: &composer-audit
         name: Composer Audit
         script:
           - *php-step-preamble
-          - echo "Auditing composer packages for security vulnerabilities"
-          - COMPOSER_AUDIT="$(composer audit --format=json | tee /dev/stderr)"
-          - ADVISORY_COUNT=$(echo "${COMPOSER_AUDIT}" | jq -r '.advisories | keys | length')
-          - |-
-            # If security advisories were detected, send them to Slack.
-            if (( ADVISORY_COUNT > 0 )); then
-              FORMATTED="$(echo ${COMPOSER_AUDIT} \
-                | jq -r '["Package", "Advisories"], (.advisories | to_entries | map([ .key, (.value|length) ]) | .[]) | @tsv' \
-                | awk -F'\t' '{printf "%-50s %s\n", $1, $2}')"
-              printf '%s\n' "$FORMATTED"
-              RESULTS_URL="${BITBUCKET_GIT_HTTP_ORIGIN}/pipelines/results/${BITBUCKET_BUILD_NUMBER}/steps/${BITBUCKET_STEP_UUID}#line=6-1"
-              printf '%s\n' "$RESULTS_URL"
-              bash ./vendor/mediacurrent/ci-scripts/scripts/pipeline/slack.sh \
-                --message ":warning: *Composer Audit*" \
-                --message "Detected *${ADVISORY_COUNT}* security vulnerabilities." \
-                "View the <${RESULTS_URL}|pipeline results> for more details about the reported advisories." \
-                --code "${FORMATTED}"
-            fi
+          # Set script to continue on failure.
+          - set +e
+          - sh ./scripts/pipeline/composer-audit.sh
 
     # DDEV-based build and test (ghcr.io/ddev/ddev-gitlab-ci:stable runs as ddev user)
     - step: &ddev-build-test
         <<: *ddev-build-test-common
-        script: *ddev-build-test-script
+        script:
+          - *ddev-build-test-script
 
     # Extends *ddev-build-test with Playwright script and reports
     - step: &ddev-build-test-with-playwright
         <<: *ddev-build-test
-        name: Build and run Plawright (DDEV)
+        name: Build and run Playwright (DDEV)
         artifacts:
           upload:
             - name: playwright-test-reports # shared artifact
@@ -305,7 +142,8 @@ definitions:
         test_results:
           paths:
             - 'project/tests/playwright/output/test-results/junit.xml'
-        script: *ddev-build-test-with-playwright-script
+        script:
+          - *ddev-build-test-with-playwright-script
 
 pipelines:
   default:
