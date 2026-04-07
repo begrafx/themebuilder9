@@ -37,15 +37,21 @@ definitions:
       DEPLOY_HOST=""
 
       # Preset or calculated variables below
-      source ./scripts/pipeline/set-environment.sh
+      source ./vendor/mediacurrent/ci-scripts/scripts/pipeline/set-environment.sh
+
+    # Download ci-scripts if needed
+    - &get-ci-scripts |
+      if [ -z "$(ls -A vendor/mediacurrent/ci-scripts 2>/dev/null)" ]; then
+        time curl -o- https://bitbucket.org/mediacurrent/ci-scripts/raw/cab747285b57b38d459bb616afc789f062f11734/scripts/pipeline/get-ci-scripts.sh | bash
+      fi
 
     # Copy workspace so that ownership will not be root for DDEV
     - &ddev-copy-workspace |
-      sh ./scripts/pipeline/ddev-copy-workspace.sh
+      sh ./vendor/mediacurrent/ci-scripts/scripts/pipeline/ddev-copy-workspace.sh
 
     # Shared preamble for PHP steps: cd project and set PHP version (use after *setenv-script)
     - &php-step-preamble |
-      sh ./scripts/pipeline/set-php-version.sh
+      sh ./project/vendor/mediacurrent/ci-scripts/scripts/pipeline/set-php-version.sh
 
     # Shared DDEV build/test step fields (merged into ddev-build-test and ddev-build-test-with-playwright)
     - &ddev-build-test-common
@@ -68,11 +74,11 @@ definitions:
 
     # Base script for ddev-build-test
     - &ddev-build-test-script |
-      sh ./scripts/pipeline/ddev-build-test-script.sh
+      sh ./project/vendor/mediacurrent/ci-scripts/scripts/pipeline/ddev-build-test-script.sh
 
     # Same as *ddev-build-test-script, then Playwright (used by ddev-build-test-with-playwright)
     - &ddev-build-test-with-playwright-script |
-      sh ./scripts/pipeline/ddev-build-test-with-playwright-script.sh
+      sh ./project/vendor/mediacurrent/ci-scripts/scripts/pipeline/ddev-build-test-with-playwright-script.sh
 
     - &deploy |
       echo "This script runs only on commit to the $BITBUCKET_BRANCH branch."
@@ -81,10 +87,11 @@ definitions:
     - step: &composer-install
         name: Install dependencies
         script:
+          - *get-ci-scripts
           - *setenv-script
           - *ddev-copy-workspace
           - *php-step-preamble
-          - sh ./scripts/pipeline/composer-install.sh
+          - sh ./project/vendor/mediacurrent/ci-scripts/scripts/pipeline/composer-install.sh
         artifacts:
           - project/**
         output-variables:
@@ -101,14 +108,14 @@ definitions:
         name: Code Standards
         script:
           - *php-step-preamble
-          - sh ./scripts/pipeline/composer-normalize.sh
-          - sh ./scripts/pipeline/coding-standards.sh
+          - sh ./project/vendor/mediacurrent/ci-scripts/scripts/pipeline/composer-normalize.sh
+          - sh ./project/vendor/mediacurrent/ci-scripts/scripts/pipeline/coding-standards.sh
 
     - step: &drupal-readiness
         name: Drupal Readiness
         script:
           - *php-step-preamble
-          - sh ./scripts/pipeline/drupal-readiness.sh
+          - sh ./project/vendor/mediacurrent/ci-scripts/scripts/pipeline/drupal-readiness.sh
 
     - step: &composer-audit
         name: Composer Audit
@@ -116,7 +123,7 @@ definitions:
           - *php-step-preamble
           # Set script to continue on failure.
           - set +e
-          - sh ./scripts/pipeline/composer-audit.sh
+          - sh ./project/vendor/mediacurrent/ci-scripts/scripts/pipeline/composer-audit.sh
 
     # DDEV-based build and test (ghcr.io/ddev/ddev-gitlab-ci:stable runs as ddev user)
     - step: &ddev-build-test
