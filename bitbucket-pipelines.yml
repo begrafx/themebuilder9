@@ -24,6 +24,7 @@ definitions:
       memory: 7168
 
   yaml-anchors:
+
     - &setenv-script |
       echo "Set environment variables"
 
@@ -36,22 +37,32 @@ definitions:
       # Deploy host ( acquia, pantheon, etc)
       DEPLOY_HOST=""
 
+      # Theme directory
+      THEME_DIR=""
+
       # Preset or calculated variables below
       source ./vendor/mediacurrent/ci-scripts/scripts/pipeline/set-environment.sh
 
     # Download ci-scripts if needed
     - &get-ci-scripts |
+      echo "Get ci-scripts"
       if [ -z "$(ls -A vendor/mediacurrent/ci-scripts 2>/dev/null)" ]; then
-        time curl -o- https://bitbucket.org/mediacurrent/ci-scripts/raw/cab747285b57b38d459bb616afc789f062f11734/scripts/pipeline/get-ci-scripts.sh | bash
+        time curl -o- https://bitbucket.org/mediacurrent/ci-scripts/raw/52396ae90f61c1bf46826bb2c3b5af8df74d7e25/scripts/pipeline/get-ci-scripts.sh | bash
       fi
 
     # Copy workspace so that ownership will not be root for DDEV
     - &ddev-copy-workspace |
+      echo "Copy workspace for DDEV"
       sh ./vendor/mediacurrent/ci-scripts/scripts/pipeline/ddev-copy-workspace.sh
 
     # Shared preamble for PHP steps: cd project and set PHP version (use after *setenv-script)
     - &php-step-preamble |
+      echo "Set PHP version"
       sh ./project/vendor/mediacurrent/ci-scripts/scripts/pipeline/set-php-version.sh
+
+    - &composer-install |
+      echo "Composer Install"
+      sh ./project/vendor/mediacurrent/ci-scripts/scripts/pipeline/composer-install.sh
 
     # Shared DDEV build/test step fields (merged into ddev-build-test and ddev-build-test-with-playwright)
     - &ddev-build-test-common
@@ -64,7 +75,7 @@ definitions:
         - ddev
         - playwright-node-modules
       after-script:
-        # Clear Pipelines cache if the default branch is updated
+        - echo "Clear Pipelines cache if the default branch is updated"
         - if [ "develop" != "${BITBUCKET_BRANCH}" ]; then echo "Skipping cache clear"; exit 0; fi
         - pipe: atlassian/bitbucket-clear-cache:3.6.3
           variables:
@@ -73,25 +84,31 @@ definitions:
             CACHES: ["ddev"]
 
     # Base script for ddev-build-test
-    - &ddev-build-test-script |
-      sh ./project/vendor/mediacurrent/ci-scripts/scripts/pipeline/ddev-build-test-script.sh
+    - &ddev-build-test-script
+      - echo "DDEV Setup"
+      - sh ./project/vendor/mediacurrent/ci-scripts/scripts/pipeline/ddev-setup.sh
+      - echo "DDEV Start"
+      - sh ./project/vendor/mediacurrent/ci-scripts/scripts/pipeline/ddev-start.sh
+      - echo "Drush db update or deploy"
+      - sh ./project/vendor/mediacurrent/ci-scripts/scripts/pipeline/drush-update.sh
 
     # Same as *ddev-build-test-script, then Playwright (used by ddev-build-test-with-playwright)
     - &ddev-build-test-with-playwright-script |
+      echo "Build environment and run Playwright"
       sh ./project/vendor/mediacurrent/ci-scripts/scripts/pipeline/ddev-build-test-with-playwright-script.sh
 
     - &deploy |
       echo "This script runs only on commit to the $BITBUCKET_BRANCH branch."
 
   steps:
-    - step: &composer-install
+    - step: &install-dependencies
         name: Install dependencies
         script:
           - *get-ci-scripts
           - *setenv-script
           - *ddev-copy-workspace
           - *php-step-preamble
-          - sh ./project/vendor/mediacurrent/ci-scripts/scripts/pipeline/composer-install.sh
+          - *composer-install
         artifacts:
           - project/**
         output-variables:
@@ -102,19 +119,24 @@ definitions:
           - PATH
           - PHP_VERSION
           - PROJECT_DIR
+          - SITE_INSTALL
           - SLACK_CHANNEL
+          - THEME_DIR
 
     - step: &coding-standards
         name: Code Standards
         script:
           - *php-step-preamble
+          - echo "Composer Normalize"
           - sh ./project/vendor/mediacurrent/ci-scripts/scripts/pipeline/composer-normalize.sh
+          - echo "Check Coding Standards"
           - sh ./project/vendor/mediacurrent/ci-scripts/scripts/pipeline/coding-standards.sh
 
     - step: &drupal-readiness
         name: Drupal Readiness
         script:
           - *php-step-preamble
+          - echo "Check Drupal code for deprecations"
           - sh ./project/vendor/mediacurrent/ci-scripts/scripts/pipeline/drupal-readiness.sh
 
     - step: &composer-audit
@@ -123,13 +145,13 @@ definitions:
           - *php-step-preamble
           # Set script to continue on failure.
           - set +e
+          - echo "Composer Audit"
           - sh ./project/vendor/mediacurrent/ci-scripts/scripts/pipeline/composer-audit.sh
 
     # DDEV-based build and test (ghcr.io/ddev/ddev-gitlab-ci:stable runs as ddev user)
     - step: &ddev-build-test
         <<: *ddev-build-test-common
-        script:
-          - *ddev-build-test-script
+        script: *ddev-build-test-script
 
     # Extends *ddev-build-test with Playwright script and reports
     - step: &ddev-build-test-with-playwright
@@ -149,7 +171,7 @@ definitions:
 
 pipelines:
   default:
-    - step: *composer-install
+    - step: *install-dependencies
     - parallel: &parallel-tests
         fail-fast: true
         steps:
@@ -160,12 +182,12 @@ pipelines:
 
   pull-requests:
     '**':
-      - step: *composer-install
+      - step: *install-dependencies
       - step: *ddev-build-test-with-playwright
 
   tags:
     '**':
-      - step: *composer-install
+      - step: *install-dependencies
       - parallel: *parallel-tests
       - step:
           name: Build and push tag
@@ -175,7 +197,7 @@ pipelines:
 
   branches:
     develop:
-      - step: *composer-install
+      - step: *install-dependencies
       - parallel: *parallel-tests
       - step:
           name: Deploy to develop site
@@ -184,7 +206,7 @@ pipelines:
             - *deploy
 
     '{main,master}':
-      - step: *composer-install
+      - step: *install-dependencies
       - step: *ddev-build-test
       - step:
           name: Deploy to production site
@@ -193,7 +215,7 @@ pipelines:
             - *deploy
 
     'ci-*':
-      - step: *composer-install
+      - step: *install-dependencies
       - step: *ddev-build-test
       - step:
           name: Deploy ci-* branch
@@ -201,7 +223,7 @@ pipelines:
             - *deploy
 
     '{release/*,release-*}':
-      - step: *composer-install
+      - step: *install-dependencies
       - step: *ddev-build-test
       - step:
           name: Deploy proposed release
