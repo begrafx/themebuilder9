@@ -64,6 +64,10 @@ definitions:
       echo "Composer Install"
       sh ./project/vendor/mediacurrent/ci-scripts/scripts/pipeline/composer-install.sh
 
+    - &build-theme-assets |
+      echo "Build theme assets"
+      sh ./project/vendor/mediacurrent/ci-scripts/scripts/pipeline/build-theme-assets.sh
+
     # Shared DDEV build/test step fields (merged into ddev-build-test and ddev-build-test-with-playwright)
     - &ddev-build-test-common
       name: Build and test (DDEV)
@@ -167,6 +171,7 @@ definitions:
           paths:
             - 'project/tests/playwright/output/test-results/junit.xml'
         script:
+          - *build-theme-assets
           - *ddev-build-test-with-playwright-script
 
 pipelines:
