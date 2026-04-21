@@ -47,7 +47,7 @@ definitions:
     - &get-ci-scripts |
       echo "Get ci-scripts"
       if [ -z "$(ls -A vendor/mediacurrent/ci-scripts 2>/dev/null)" ]; then
-        time curl -o- https://bitbucket.org/mediacurrent/ci-scripts/raw/52396ae90f61c1bf46826bb2c3b5af8df74d7e25/scripts/pipeline/get-ci-scripts.sh | bash
+        time curl -o- https://bitbucket.org/mediacurrent/ci-scripts/raw/MCT-2140-pipelines-ci-scripts/scripts/pipeline/get-ci-scripts.sh | bash
       fi
 
     # Copy workspace so that ownership will not be root for DDEV
@@ -102,7 +102,7 @@ definitions:
       sh ./project/vendor/mediacurrent/ci-scripts/scripts/pipeline/ddev-build-test-with-playwright-script.sh
 
     - &deploy |
-      echo "This script runs only on commit to the $BITBUCKET_BRANCH branch."
+      sh ./project/vendor/mediacurrent/ci-scripts/scripts/pipeline/deploy.sh
 
   steps:
     - step: &install-dependencies
@@ -123,6 +123,7 @@ definitions:
           - PATH
           - PHP_VERSION
           - PROJECT_DIR
+          - RELEASE_REPO
           - SITE_INSTALL
           - SLACK_CHANNEL
           - THEME_DIR
