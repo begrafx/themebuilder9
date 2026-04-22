@@ -11,7 +11,7 @@ image: ddev/ddev-webserver:latest
 definitions:
   caches:
     ddev:
-      path: project/.ddev/
+      path: project/.ddev/db_snapshots
     # key.files must exist in the repo (git paths). path = directory to cache after pnpm install.
     playwright-node-modules:
       # key:
