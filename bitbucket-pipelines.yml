@@ -186,10 +186,10 @@ pipelines:
           - step: *composer-audit
           - step: *ddev-build-test
 
-  pull-requests:
-    '**':
-      - step: *install-dependencies
-      - step: *ddev-build-test-with-playwright
+  # pull-requests:
+  #  '**':
+  #    - step: *install-dependencies
+  #    - step: *ddev-build-test-with-playwright
 
   tags:
     '**':
@@ -213,7 +213,7 @@ pipelines:
 
     '{main,master}':
       - step: *install-dependencies
-      - step: *ddev-build-test
+      - parallel: *parallel-tests
       - step:
           name: Deploy to production site
           deployment: Production
@@ -222,7 +222,7 @@ pipelines:
 
     'ci-*':
       - step: *install-dependencies
-      - step: *ddev-build-test
+      - parallel: *parallel-tests
       - step:
           name: Deploy ci-* branch
           script:
@@ -230,7 +230,7 @@ pipelines:
 
     '{release/*,release-*}':
       - step: *install-dependencies
-      - step: *ddev-build-test
+      - parallel: *parallel-tests
       - step:
           name: Deploy proposed release
           deployment: Stage
