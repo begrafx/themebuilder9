@@ -33,7 +33,7 @@
         "drupal/drupal-extension": "^5.0",
         "drush-ops/behat-drush-endpoint": "^9.4.1",
         "ergebnis/composer-normalize": "^2.37",
-        "mediacurrent/ci-scripts": "dev-MCT-2140-pipelines-ci-scripts",
+        "mediacurrent/ci-scripts": "dev-main",
         "mediacurrent/ci-tests": "dev-main",
         "mglaman/drupal-check": "^1.0",
         "phpro/grumphp-shim": "^2.5.0",

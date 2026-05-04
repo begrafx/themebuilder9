@@ -47,7 +47,7 @@ definitions:
     - &get-ci-scripts |
       echo "Get ci-scripts"
       if [ -z "$(ls -A vendor/mediacurrent/ci-scripts 2>/dev/null)" ]; then
-        time curl -o- https://bitbucket.org/mediacurrent/ci-scripts/raw/MCT-2140-pipelines-ci-scripts/scripts/pipeline/get-ci-scripts.sh | bash
+        time curl -o- https://bitbucket.org/mediacurrent/ci-scripts/raw/main/scripts/pipeline/get-ci-scripts.sh | bash
       fi
 
     # Copy workspace so that ownership will not be root for DDEV
@@ -137,6 +137,15 @@ definitions:
           - echo "Check Coding Standards"
           - sh ./project/vendor/mediacurrent/ci-scripts/scripts/pipeline/coding-standards.sh
 
+    - step: &php-compatibility
+        name: PHP Compatibility
+        script:
+          - *php-step-preamble
+          - echo "PHP Compatibility"
+          - cd $PROJECT_DIR
+          - export BITBUCKET_CLONE_DIR='.'
+          - sh ./vendor/mediacurrent/ci-tests/tests/php-compatibility.sh
+
     - step: &drupal-readiness
         name: Drupal Readiness
         script:
@@ -182,6 +191,7 @@ pipelines:
         fail-fast: true
         steps:
           - step: *coding-standards
+          - step: *php-compatibility
           - step: *drupal-readiness
           - step: *composer-audit
           - step: *ddev-build-test
